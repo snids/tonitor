@@ -51,6 +51,11 @@ class Fader @JvmOverloads constructor(
 
     var onValueChanged: ((Float) -> Unit)? = null
 
+    // A finger is on the fader (the screen does not move it from the synth meanwhile).
+    var touching: Boolean = false
+        private set
+    var onTouchChanged: ((Boolean) -> Unit)? = null
+
     private val density = resources.displayMetrics.density
     private val trackPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF262626.toInt() }
     private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF3FC6CF.toInt() }
@@ -123,16 +128,28 @@ class Fader @JvmOverloads constructor(
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 parent?.requestDisallowInterceptTouchEvent(true)
+                setTouching(true)
                 setFromTouch(event)
             }
             MotionEvent.ACTION_MOVE -> setFromTouch(event)
             MotionEvent.ACTION_UP -> {
                 parent?.requestDisallowInterceptTouchEvent(false)
+                setTouching(false)
                 performClick()
             }
-            MotionEvent.ACTION_CANCEL -> parent?.requestDisallowInterceptTouchEvent(false)
+            MotionEvent.ACTION_CANCEL -> {
+                parent?.requestDisallowInterceptTouchEvent(false)
+                setTouching(false)
+            }
         }
         return true
+    }
+
+    private fun setTouching(t: Boolean) {
+        if (touching != t) {
+            touching = t
+            onTouchChanged?.invoke(t)
+        }
     }
 
     override fun performClick(): Boolean {

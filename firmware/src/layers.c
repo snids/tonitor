@@ -554,11 +554,18 @@ typedef struct { uint8_t type, layer, note, val; } ev_t;
 static ev_t evq[EVQ];
 static volatile uint32_t ev_w, ev_r;
 
+#ifndef EV_LOCK
+#define EV_LOCK() ((void)0)       /* (the Android port: MIDI posts from threads of its own -- a lock) */
+#define EV_UNLOCK() ((void)0)
+#endif
 static void ev_post(uint32_t type, uint32_t layer, uint32_t note, uint32_t val)   /* main loop */
 {
     ev_t e;
-    if (ev_w - ev_r >= EVQ || layer >= NLAYER)
+    EV_LOCK();
+    if (ev_w - ev_r >= EVQ || layer >= NLAYER) {
+        EV_UNLOCK();
         return;
+    }
     e.type = (uint8_t)type;
     e.layer = (uint8_t)layer;
     e.note = (uint8_t)note;
@@ -566,6 +573,7 @@ static void ev_post(uint32_t type, uint32_t layer, uint32_t note, uint32_t val) 
     evq[ev_w % EVQ] = e;
     RING_PUBLISH();
     ev_w++;
+    EV_UNLOCK();
 }
 
 /* ------------------------------------------------------- the voices --- */

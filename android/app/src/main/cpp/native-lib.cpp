@@ -149,6 +149,21 @@ Java_com_example_tonitor_TonitorBridge_allNotesOff(JNIEnv *, jobject) {
     tn_all_notes_off();
 }
 
+extern "C" JNIEXPORT jint JNICALL
+Java_com_example_tonitor_TonitorBridge_paramCc(JNIEnv *, jobject, jint p) {
+    return tn_param_cc(p);
+}
+
+extern "C" JNIEXPORT jint JNICALL
+Java_com_example_tonitor_TonitorBridge_changes(JNIEnv *, jobject, jint strip) {
+    return static_cast<jint>(tn_changes(static_cast<uint32_t>(strip)));
+}
+
+extern "C" JNIEXPORT jint JNICALL
+Java_com_example_tonitor_TonitorBridge_masterChanges(JNIEnv *, jobject) {
+    return static_cast<jint>(tn_master_changes());
+}
+
 // ---- sounds ----
 
 extern "C" JNIEXPORT jint JNICALL

@@ -28,9 +28,19 @@ object TonitorBridge {
     const val P_OCTAVE = 17      // -3 .. 3
     const val P_CHANNEL = 18     // MIDI channel 0 off, 1 .. 16
     const val P_PATH = 19        // 0 OPEN, 1 AMBIENT, 2 EXPERIMENTAL
-    const val P_LFO1_SHAPE = 20  // LFO 1: shape, rate, mode, fade (20 .. 23); LFO 2: 24 .. 27
+    const val P_LFO1_SHAPE = 20  // LFO n (0, 1): shape, rate, mode, fade at P_LFO1_SHAPE + 4n + 0..3
     const val P_LFO2_SHAPE = 24
-    const val P_MODA_SRC = 28    // mod slots A-D: from, to, amount (28 .. 39)
+    const val LFO_SHAPE = 0
+    const val LFO_RATE = 1
+    const val LFO_MODE = 2
+    const val LFO_FADE = 3
+    const val P_MODA_SRC = 28    // mod slot n (0-3): from, to, amount at P_MODA_SRC + 3n + 0..2
+    const val MOD_SRC = 0
+    const val MOD_DST = 1
+    const val MOD_AMT = 2
+    const val MOD_SLOTS = 4
+    const val MOD_SOURCES = 6    // OFF, LFO 1, LFO 2, VELOCITY, KEY, RANDOM
+    const val MOD_DESTS = 14     // the 4 macros, FILTER, GRAINS, CRUSH, DRIVE, REVERB, DELAY, LEVEL, PAN, LFO 1 RATE, LFO 2 RATE
     const val P_COUNT = 40
 
     // The master's (TN_M_*).
@@ -62,6 +72,13 @@ object TonitorBridge {
     // MIDI in: one complete channel message. data2 is -1 for one-byte messages.
     external fun midi(status: Int, data1: Int, data2: Int)
     external fun allNotesOff()
+
+    // The CC that sets a strip parameter on the strip's channel, -1 if none.
+    external fun paramCc(param: Int): Int
+
+    // Count the changes to a strip's settings (and the master's): when the count moves, read them again.
+    external fun changes(strip: Int): Int
+    external fun masterChanges(): Int
 
     // Sounds. newSound, setEngine and loadState take tens of milliseconds: call them off the UI thread.
     external fun engine(strip: Int): Int

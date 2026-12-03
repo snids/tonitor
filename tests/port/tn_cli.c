@@ -227,7 +227,23 @@ static void check_params(void)
             FAIL("master %s", in->name);
         tn_master_set(p, was);
     }
-    printf("params ok (%d strip, %d master)\n", TN_P_N, TN_M_N);
+    {   /* the CCs: on strip 3's channel, its filter fully down, its level fully up, macro 2 centred */
+        uint32_t c0 = tn_changes(2);
+        int32_t was[3] = {tn_get(2, TN_P_FILTER), tn_get(2, TN_P_LEVEL), tn_get(2, TN_P_MACRO2)};
+        midi3(0xB2, (uint8_t)tn_param_cc(TN_P_FILTER), 0);
+        midi3(0xB2, (uint8_t)tn_param_cc(TN_P_LEVEL), 127);
+        midi3(0xB2, (uint8_t)tn_param_cc(TN_P_MACRO2), 64);
+        if (tn_get(2, TN_P_FILTER) != -64 || tn_get(2, TN_P_LEVEL) != 23 || tn_get(2, TN_P_MACRO2) != 0)
+            FAIL("CCs: filter %d level %d macro 2 %d", tn_get(2, TN_P_FILTER), tn_get(2, TN_P_LEVEL), tn_get(2, TN_P_MACRO2));
+        if (tn_get(3, TN_P_FILTER) == -64 && was[0] != -64)
+            FAIL("CCs: strip 4 moved by channel 3");
+        if (tn_changes(2) - c0 != 3u)
+            FAIL("CCs: %u changes counted, not 3", tn_changes(2) - c0);
+        tn_set(2, TN_P_FILTER, was[0]);
+        tn_set(2, TN_P_LEVEL, was[1]);
+        tn_set(2, TN_P_MACRO2, was[2]);
+    }
+    printf("params ok (%d strip, %d master, CCs)\n", TN_P_N, TN_M_N);
 }
 
 static void check_state(void)

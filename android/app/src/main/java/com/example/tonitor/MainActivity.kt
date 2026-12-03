@@ -1,11 +1,11 @@
 // MainActivity.kt
-// Phase 2's test screen: eight strips, each with its engine, its kind, NEW, a test note, its level and a meter.
-// The real two-page interface comes in phase 3.
+// The screen: a top bar (pages, status, PERF FX, volume, all notes off) over page 1 (the eight strips) or page 2 (the
+// chosen strip's envelope, LFOs and modulation, and the master effects). It follows the synth: whatever changes a
+// setting (the screen, a MIDI CC, a new sound) shows within a tenth of a second.
 package com.example.tonitor
 
 import android.annotation.SuppressLint
 import android.graphics.Color
-import android.graphics.Typeface
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -13,70 +13,56 @@ import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
-import android.widget.AdapterView
-import android.widget.ArrayAdapter
-import android.widget.Button
+import android.widget.FrameLayout
 import android.widget.LinearLayout
-import android.widget.Spinner
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import kotlin.math.log10
-import kotlin.math.roundToInt
 
 class MainActivity : AppCompatActivity() {
 
-    // One colour per strip.
-    private val stripColours = intArrayOf(
-        0xFFFFD600.toInt(), 0xFF00D6FF.toInt(), 0xFFFF5CD2.toInt(), 0xFF60FF60.toInt(),
-        0xFFFF8C00.toInt(), 0xFFBEA0FF.toInt(), 0xFFFF6060.toInt(), 0xFFB0E0B0.toInt()
-    )
-
-    // What a strip shows, read from the synth on the control thread.
-    private data class StripInfo(
-        val engine: Int,
-        val kind: Int,
-        val kinds: List<Pair<Int, String>>,
-        val level: Int,
-        val channel: Int,
-        val macros: List<String>
-    )
-
-    private inner class StripView(val index: Int) {
-        val header = TextView(this@MainActivity)
-        val engineSpinner = Spinner(this@MainActivity)
-        val kindSpinner = Spinner(this@MainActivity)
-        val newButton = Button(this@MainActivity)
-        val playButton = Button(this@MainActivity)
-        val level = Fader(this@MainActivity)
-        val meter = Fader(this@MainActivity)
-        val macros = TextView(this@MainActivity)
-        var info: StripInfo? = null
-
-        // Set while the spinners are filled in from the synth, so that does not count as a choice.
-        var updating = false
-    }
-
-    private val strips = ArrayList<StripView>()
-    private lateinit var status: TextView
     private lateinit var midiInput: MidiInputManager
+    private lateinit var status: TextView
+    private lateinit var volume: ParamFader
+    private lateinit var pageStrips: LinearLayout
+    private lateinit var pageDetail: DetailPage
+    private lateinit var tabStrips: TextView
+    private lateinit var tabDetail: TextView
+    private val cards = ArrayList<StripCard>()
     private val handler = Handler(Looper.getMainLooper())
-    private var levelMax = 23
+
+    private var selected = 0
+    private val seen = IntArray(TonitorBridge.STRIPS) { -1 }   // the change counts last shown
+    private var masterSeen = -1
+    private var ticks = 0
 
     private val refresh = object : Runnable {
         override fun run() {
-            for (s in strips) {
-                s.meter.value = meterFraction(TonitorBridge.meter(s.index))
-                // The strip's label is bright while notes arrive on its channel, dimmed otherwise.
-                val ch = s.info?.channel ?: 0
-                s.header.alpha = if (ch == 0 || MidiMonitor.recent(ch)) 1f else 0.55f
+            // Meters, every tick.
+            for (c in cards) {
+                c.showMeter(meterFraction(TonitorBridge.meter(c.strip)))
             }
-            val rate = TonitorBridge.deviceRate()
-            val audio = if (TonitorBridge.isRunning()) "audio 44.1 kHz → ${rate / 100 / 10.0} kHz" else "audio off"
-            val midi = midiInput.connected.let { if (it.isEmpty()) "no controller" else it.joinToString() }
-            status.text = "$audio   ·   load ${TonitorBridge.load()} % (peak ${TonitorBridge.loadPeak()} %)   ·   ${TonitorBridge.voices()} voices   ·   $midi\n" +
-                "last MIDI in: ${MidiMonitor.last}"
+            // Settings, when they have changed (every other tick).
+            if (ticks++ % 2 == 0) {
+                for (i in 0 until TonitorBridge.STRIPS) {
+                    val n = TonitorBridge.changes(i)
+                    if (n != seen[i]) {
+                        seen[i] = n
+                        readStrip(i)
+                    }
+                }
+                val m = TonitorBridge.masterChanges()
+                if (m != masterSeen) {
+                    masterSeen = m
+                    Engine.post({ MasterModel.read() }) { mm ->
+                        pageDetail.showMaster(mm)
+                        volume.show(mm.values[TonitorBridge.M_VOLUME])
+                    }
+                }
+                showStatus()
+            }
             handler.postDelayed(this, 50)
         }
     }
@@ -85,25 +71,24 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         midiInput = MidiInputManager(this)
-        levelMax = TonitorBridge.paramRange(TonitorBridge.P_LEVEL, false)[1]
         val screen = buildScreen()
         // The app draws behind the status and navigation bars (Android 15 and later): keep clear of them.
         ViewCompat.setOnApplyWindowInsetsListener(screen) { v, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
-            v.setPadding(bars.left + dp(16), bars.top + dp(12), bars.right + dp(16), bars.bottom + dp(12))
+            v.setPadding(bars.left + dp(12), bars.top + dp(6), bars.right + dp(12), bars.bottom + dp(6))
             insets
         }
         setContentView(screen)
+        showPage(0)
+        select(0)
     }
 
     override fun onStart() {
         super.onStart()
         Engine.acquire(this)
         midiInput.start()
-        for (s in strips) {
-            readStrip(s)
-        }
-        Engine.post({ TonitorBridge.masterGet(TonitorBridge.M_VOLUME) }) { v -> volume.value = v / 100f }
+        seen.fill(-1)          // read everything again
+        masterSeen = -1
         handler.post(refresh)
     }
 
@@ -114,210 +99,119 @@ class MainActivity : AppCompatActivity() {
         super.onStop()
     }
 
-    // ---- the screen ----
-
-    private lateinit var volume: Fader
-
-    private fun dp(v: Int): Int = (v * resources.displayMetrics.density).roundToInt()
-
-    private fun label(text: String, sizeSp: Float = 14f, colour: Int = Color.LTGRAY): TextView =
-        TextView(this).apply {
-            this.text = text
-            textSize = sizeSp
-            setTextColor(colour)
-        }
+    // ---- building ----
 
     private fun buildScreen(): View {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(0xFF111111.toInt())
-            setPadding(dp(16), dp(12), dp(16), dp(12))
+            setBackgroundColor(0xFF0E0E0E.toInt())
         }
+        root.addView(buildTopBar())
 
-        // Top: the name, the status, the volume, and a panic button.
-        val top = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
-        top.addView(label("TONITOR", 24f, Color.WHITE).apply { typeface = Typeface.DEFAULT_BOLD })
-        status = label("", 14f).apply { setPadding(dp(24), 0, dp(24), 0) }
-        top.addView(status, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-        top.addView(label("VOLUME"))
-        volume = Fader(this).apply {
-            accentColor = Color.WHITE
-            defaultValue = 0.7f
-            onValueChanged = { v ->
-                val n = (v * 100).roundToInt()
-                Engine.post { TonitorBridge.masterSet(TonitorBridge.M_VOLUME, n) }
-            }
-        }
-        top.addView(volume, LinearLayout.LayoutParams(dp(220), LinearLayout.LayoutParams.WRAP_CONTENT).apply {
-            marginStart = dp(8)
-            marginEnd = dp(16)
-        })
-        top.addView(Button(this).apply {
-            text = "ALL OFF"
-            setOnClickListener { Engine.post { TonitorBridge.allNotesOff() } }
-        })
-        root.addView(top)
-
-        // Two rows of four strips.
+        val pages = FrameLayout(this)
+        pageStrips = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         for (row in 0 until 2) {
             val line = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
             for (col in 0 until 4) {
-                val s = StripView(row * 4 + col)
-                strips.add(s)
-                line.addView(buildStrip(s), LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f).apply {
-                    setMargins(dp(6), dp(6), dp(6), dp(6))
+                val card = StripCard(this, row * 4 + col) { i -> select(i) }
+                cards.add(card)
+                line.addView(card, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f).apply {
+                    setMargins(dp(4), dp(4), dp(4), dp(4))
                 })
             }
-            root.addView(line, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
+            pageStrips.addView(line, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
         }
+        pageDetail = DetailPage(this) { i -> select(i) }
+        pages.addView(pageStrips)
+        pages.addView(pageDetail)
+        root.addView(pages, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
         return root
     }
 
     @SuppressLint("ClickableViewAccessibility")
-    private fun buildStrip(s: StripView): View {
-        val colour = stripColours[s.index]
-        val card = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setBackgroundColor(0xFF1C1C1C.toInt())
-            setPadding(dp(12), dp(10), dp(12), dp(10))
+    private fun buildTopBar(): View {
+        val top = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(4), 0, dp(4), dp(4))
         }
-
-        s.header.apply {
-            textSize = 18f
-            typeface = Typeface.DEFAULT_BOLD
-            setTextColor(colour)
-            text = "${s.index + 1}"
+        top.addView(text("TONITOR", 20f, Color.WHITE, bold = true).apply { setPadding(0, 0, dp(16), 0) })
+        tabStrips = button("STRIPS", 14f) { showPage(0) }
+        tabDetail = button("MOD · FX", 14f) { showPage(1) }
+        top.addView(tabStrips)
+        top.addView(tabDetail, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+            marginStart = dp(6)
+        })
+        status = text("", 12f, TEXT_DIM).apply {
+            maxLines = 2
+            setPadding(dp(16), 0, dp(12), 0)
         }
-        card.addView(s.header)
+        top.addView(status, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
 
-        s.engineSpinner.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_item, TonitorBridge.ENGINE_NAMES).apply {
-            setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
-        }
-        s.engineSpinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
-            override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
-                if (s.updating || s.info?.engine == position) return
-                Engine.post { TonitorBridge.setEngine(s.index, position) }
-                readStrip(s)
-            }
-
-            override fun onNothingSelected(parent: AdapterView<*>?) {}
-        }
-        card.addView(s.engineSpinner)
-
-        s.kindSpinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
-            override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
-                val info = s.info ?: return
-                if (s.updating || position >= info.kinds.size) return
-                val kind = info.kinds[position].first
-                if (kind == info.kind) return
-                Engine.post { TonitorBridge.newSound(s.index, kind) }   // a new sound of that kind
-                readStrip(s)
-            }
-
-            override fun onNothingSelected(parent: AdapterView<*>?) {}
-        }
-        card.addView(s.kindSpinner)
-
-        val buttons = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        s.newButton.apply {
-            text = "NEW"
-            // Another sound of the same kind.
-            setOnClickListener {
-                val kind = s.info?.kind ?: -1
-                Engine.post { TonitorBridge.newSound(s.index, kind) }
-                readStrip(s)
-            }
-        }
-        s.playButton.apply {
-            text = "PLAY"
-            // A test note while held: C3 on the strip's channel.
+        // PERF FX, held: on the chosen strip (or all, as set on page 2).
+        val perf = button("PERF", 14f) {}.apply {
             setOnTouchListener { v, e ->
-                val channel = s.info?.channel ?: 0
-                if (channel > 0) {
-                    when (e.actionMasked) {
-                        MotionEvent.ACTION_DOWN -> {
-                            v.isPressed = true
-                            Engine.post { TonitorBridge.midi(0x90 or (channel - 1), 48, 100) }
-                        }
-                        MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                            v.isPressed = false
-                            Engine.post { TonitorBridge.midi(0x80 or (channel - 1), 48, 0) }
-                        }
+                when (e.actionMasked) {
+                    MotionEvent.ACTION_DOWN -> {
+                        v.background = rounded(Color.WHITE, dp(4).toFloat())
+                        (v as TextView).setTextColor(Color.BLACK)
+                        val s = selected
+                        Engine.post { TonitorBridge.perf(s, true) }
+                    }
+                    MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                        v.background = rounded(CONTROL, dp(4).toFloat())
+                        (v as TextView).setTextColor(Color.WHITE)
+                        val s = selected
+                        Engine.post { TonitorBridge.perf(s, false) }
                     }
                 }
                 true
             }
         }
-        buttons.addView(s.newButton, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-        buttons.addView(s.playButton, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-        card.addView(buttons)
+        top.addView(perf, LinearLayout.LayoutParams(dp(72), LinearLayout.LayoutParams.WRAP_CONTENT).apply { marginEnd = dp(12) })
 
-        card.addView(label("LEVEL", 12f).apply { setPadding(0, dp(8), 0, 0) })
-        s.level.apply {
-            accentColor = colour
-            defaultValue = 20f / levelMax
-            onValueChanged = { v ->
-                val n = (v * levelMax).roundToInt()
-                Engine.post { TonitorBridge.set(s.index, TonitorBridge.P_LEVEL, n) }
-            }
+        volume = ParamFader(this, false, Color.WHITE).apply {
+            setup("VOLUME", "VOLUME", 0, 100, 70, false)
+            formatter = { "$it" }
+            onChange = { v -> Engine.post { TonitorBridge.masterSet(TonitorBridge.M_VOLUME, v) } }
         }
-        card.addView(s.level)
-
-        s.meter.apply {
-            isEnabled = false
-            stripDp = 6
-            accentColor = colour
-            value = 0f
-        }
-        card.addView(s.meter)
-
-        s.macros.apply {
-            textSize = 12f
-            setTextColor(Color.GRAY)
-            setPadding(0, dp(6), 0, 0)
-        }
-        card.addView(s.macros)
-        return card
+        top.addView(volume, LinearLayout.LayoutParams(dp(230), LinearLayout.LayoutParams.WRAP_CONTENT).apply { marginEnd = dp(12) })
+        top.addView(button("ALL OFF", 14f) { TonitorBridge.allNotesOff() })
+        return top
     }
 
-    // Reads a strip from the synth (on the control thread, after anything asked before it) and shows it.
-    private fun readStrip(s: StripView) {
-        val i = s.index
-        Engine.post({
-            val engine = TonitorBridge.engine(i)
-            StripInfo(
-                engine = engine,
-                kind = TonitorBridge.kind(i),
-                kinds = TonitorBridge.kindsSorted(engine),
-                level = TonitorBridge.get(i, TonitorBridge.P_LEVEL),
-                channel = TonitorBridge.get(i, TonitorBridge.P_CHANNEL),
-                macros = (0 until 4).map { TonitorBridge.macroName(i, it) }
-            )
-        }) { info -> showStrip(s, info) }
+    // ---- what is shown ----
+
+    private fun showPage(n: Int) {
+        pageStrips.visibility = if (n == 0) View.VISIBLE else View.GONE
+        pageDetail.visibility = if (n == 1) View.VISIBLE else View.GONE
+        tabStrips.background = rounded(if (n == 0) Color.WHITE else CONTROL, dp(4).toFloat())
+        tabStrips.setTextColor(if (n == 0) Color.BLACK else Color.WHITE)
+        tabDetail.background = rounded(if (n == 1) Color.WHITE else CONTROL, dp(4).toFloat())
+        tabDetail.setTextColor(if (n == 1) Color.BLACK else Color.WHITE)
     }
 
-    private fun showStrip(s: StripView, info: StripInfo) {
-        s.updating = true
-        val kindsChanged = s.info?.kinds != info.kinds
-        s.info = info
-        s.header.text = if (info.channel > 0) "${s.index + 1}   ·   MIDI ${info.channel}" else "${s.index + 1}   ·   MIDI OFF"
-        s.engineSpinner.setSelection(info.engine, false)
-        if (kindsChanged) {
-            s.kindSpinner.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_item, info.kinds.map { it.second }).apply {
-                setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
-            }
+    // The strip page 2 and PERF act on.
+    private fun select(i: Int) {
+        selected = i
+        cards.forEach { it.selectedStrip = it.strip == i }
+        pageDetail.select(i)
+        readStrip(i)
+    }
+
+    private fun readStrip(i: Int) {
+        Engine.post({ StripModel.read(i) }) { m ->
+            cards[i].show(m)
+            pageDetail.show(m)
         }
-        val at = info.kinds.indexOfFirst { it.first == info.kind }
-        if (at >= 0) {
-            s.kindSpinner.setSelection(at, false)
-        }
-        s.level.value = info.level / levelMax.toFloat()
-        s.macros.text = info.macros.joinToString("  ·  ")
-        // The spinners report a selection set here a moment later: count it as ours.
-        s.kindSpinner.post { s.updating = false }
+    }
+
+    private fun showStatus() {
+        val rate = TonitorBridge.deviceRate()
+        val audio = if (TonitorBridge.isRunning()) "${rate / 100 / 10.0} kHz" else "audio off"
+        val load = "load ${TonitorBridge.load()} % (peak ${TonitorBridge.loadPeak()} %)"
+        val midi = midiInput.connected.let { if (it.isEmpty()) "" else "   ·   " + it.joinToString() }
+        status.text = "$load   ·   $audio$midi\nlast MIDI in: ${MidiMonitor.last}"
     }
 
     // The meter: -60 dB .. 0 dB across the strip.

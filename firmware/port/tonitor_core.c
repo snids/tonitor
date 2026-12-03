@@ -27,6 +27,11 @@
 #define NELEM(a) (sizeof(a) / sizeof((a)[0]))
 #define RING_PUBLISH() __atomic_thread_fence(__ATOMIC_SEQ_CST)
 #define RING_ACQUIRE() __atomic_thread_fence(__ATOMIC_ACQUIRE)
+/* the events to the audio (layers.c ev_post) come from the control calls and from the MIDI threads: a lock of their
+ * own, held a moment, so MIDI never waits on the control calls (a sound drawn holds those tens of ms) */
+static pthread_mutex_t ev_lock = PTHREAD_MUTEX_INITIALIZER;
+#define EV_LOCK() pthread_mutex_lock(&ev_lock)
+#define EV_UNLOCK() pthread_mutex_unlock(&ev_lock)
 static volatile uint32_t fm1_ms;  /* the audio's time, ms: tn_render moves it on */
 static uint32_t det_ticks;        /* tn_init with a seed: a clock that only counts (the sounds drawn the same every run) */
 static int det;
@@ -294,7 +299,14 @@ void tn_audio_running(int on)
 }
 
 /* ------------------------------------------------------------------ MIDI --- */
-static void strip_notes_off(uint32_t l)
+/* the notes in, by strip: their own lock (the MIDI threads'), never the control lock. Order: control lock, then this,
+ * then the events' */
+static pthread_mutex_t midi_lock = PTHREAD_MUTEX_INITIALIZER;
+static const tn_param_info_t P_INFO[TN_P_N];
+static volatile uint32_t chg[NLAYER], mchg;   /* changes to each strip's settings, and the master's (the screen) */
+static void set_locked(uint32_t l, int p, int32_t v);
+
+static void strip_notes_off_held(uint32_t l)     /* (midi_lock held) */
 {
     uint32_t n;
     for (n = 0; n < 128u; n++)
@@ -303,57 +315,96 @@ static void strip_notes_off(uint32_t l)
             tn_held[l][n] = 0;
         }
 }
+static void strip_notes_off(uint32_t l)
+{
+    pthread_mutex_lock(&midi_lock);
+    strip_notes_off_held(l);
+    pthread_mutex_unlock(&midi_lock);
+}
+
+/* the CCs on a strip's channel: each a parameter, its whole range across 0 .. 127 (a centred one: 64 the middle) */
+static const struct { uint8_t cc, p; } CC_MAP[] = {
+    {7, TN_P_LEVEL}, {10, TN_P_PAN}, {16, TN_P_MACRO1}, {17, TN_P_MACRO2}, {18, TN_P_MACRO3}, {19, TN_P_MACRO4},
+    {74, TN_P_FILTER}, {20, TN_P_GRAIN}, {21, TN_P_CRUSH}, {22, TN_P_DRIVE}, {91, TN_P_REVERB}, {92, TN_P_DELAY},
+    {73, TN_P_ATTACK}, {75, TN_P_DECAY}, {79, TN_P_SUSTAIN}, {72, TN_P_RELEASE},
+    {23, TN_P_LFO1_RATE}, {24, TN_P_LFO2_RATE},
+    {25, TN_P_MODA_AMT}, {26, TN_P_MODB_AMT}, {27, TN_P_MODC_AMT}, {28, TN_P_MODD_AMT},
+};
+int tn_param_cc(int p)
+{
+    uint32_t i;
+    for (i = 0; i < NELEM(CC_MAP); i++)
+        if (CC_MAP[i].p == p)
+            return CC_MAP[i].cc;
+    return -1;
+}
 
 void tn_midi(const uint8_t *msg, uint32_t len)
 {
-    uint32_t st, ch, d1, d2, l;
-    if (!msg || len < 2u)
+    uint32_t st, ch, d1, d2, l, i;
+    if (!msg || len < 2u || !inited)
         return;
     st = msg[0] & 0xF0u;
     ch = (msg[0] & 0x0Fu) + 1u;
     d1 = msg[1] & 0x7Fu;
     d2 = len > 2u ? msg[2] & 0x7Fu : 0u;
-    if (st < 0x80u || st >= 0xF0u)
-        return;
-    LOCK();
-    for (l = 0; l < NLAYER; l++) {
-        if (tn_ch[l] != ch)
-            continue;
-        if ((st == 0x90u && !d2) || st == 0x80u) {
-            if (tn_held[l][d1]) {
+    if (st == 0x80u || st == 0x90u) {
+        pthread_mutex_lock(&midi_lock);
+        for (l = 0; l < NLAYER; l++) {
+            int32_t nt;
+            if (tn_ch[l] != ch)
+                continue;
+            if (tn_held[l][d1]) {                /* a note off; or the same note again, unreleased: let go first */
                 note_release(l, tn_held[l][d1] - 1u);
                 tn_held[l][d1] = 0;
             }
-        } else if (st == 0x90u) {
-            int32_t nt = (int32_t)d1 + 12 * ui.oct[l];
-            if (tn_held[l][d1]) {                /* (the same note again, unreleased: let go first) */
-                note_release(l, tn_held[l][d1] - 1u);
-                tn_held[l][d1] = 0;
-            }
+            if (st == 0x80u || !d2)
+                continue;
+            nt = (int32_t)d1 + 12 * ui.oct[l];
             if (nt < 0 || nt > 127)
                 continue;
             press_vel = (uint8_t)(d2 < 127u ? d2 : 0u);
             note_press(l, (uint32_t)nt);
             press_vel = 0;
             tn_held[l][d1] = (uint8_t)(nt + 1);
-        } else if (st == 0xB0u) {
-            if (d1 == 120u || d1 == 123u)        /* all sound off, all notes off */
-                strip_notes_off(l);
-            else
-                mcc_set(l, d1, d2);              /* 7 level, 10 pan, 16-19 macros, 74 filter, 91 reverb, 92 delay */
         }
+        pthread_mutex_unlock(&midi_lock);
+    } else if (st == 0xB0u) {
+        if (d1 == 120u || d1 == 123u) {          /* all sound off, all notes off */
+            pthread_mutex_lock(&midi_lock);
+            for (l = 0; l < NLAYER; l++)
+                if (tn_ch[l] == ch)
+                    strip_notes_off_held(l);
+            pthread_mutex_unlock(&midi_lock);
+            return;
+        }
+        for (i = 0; i < NELEM(CC_MAP) && CC_MAP[i].cc != d1; i++)
+            ;
+        if (i == NELEM(CC_MAP))
+            return;
+        LOCK();
+        for (l = 0; l < NLAYER; l++)
+            if (tn_ch[l] == ch) {
+                const tn_param_info_t *in = &P_INFO[CC_MAP[i].p];
+                int32_t v = in->min == -in->max ? ((int32_t)d2 - 64) * in->max / 63
+                                                : in->min + ((int32_t)d2 * (in->max - in->min) + 63) / 127;
+                set_locked(l, CC_MAP[i].p, v);
+            }
+        UNLOCK();
     }
-    UNLOCK();
 }
 
 void tn_all_notes_off(void)
 {
     uint32_t l;
-    LOCK();
+    pthread_mutex_lock(&midi_lock);
     for (l = 0; l < NLAYER; l++)
-        strip_notes_off(l);
-    UNLOCK();
+        strip_notes_off_held(l);
+    pthread_mutex_unlock(&midi_lock);
 }
+
+uint32_t tn_changes(uint32_t l) { return l < NLAYER ? chg[l] : 0; }
+uint32_t tn_master_changes(void) { return mchg; }
 
 /* ---------------------------------------------------------------- sounds --- */
 static int strip_ok(uint32_t l) { return inited && l < NLAYER; }
@@ -375,6 +426,7 @@ void tn_set_engine(uint32_t l, int e)
         snd_ready(l, (uint32_t)e);               /* (its sound measured, the first time) */
         ev_post(EV_ENGINE, l, 0, (uint32_t)e);
         mac_apply(l);
+        chg[l]++;
     }
     UNLOCK();
 }
@@ -419,6 +471,7 @@ int tn_new_sound(uint32_t l, int kind)
         ui.env_on[l][e] = 0;
         mac_apply(l);
         mod_draw(l, e, (uint32_t)cur_kind(l), cur_seed(l), ui.path[l]);   /* (its modulation, or none: as HOME's) */
+        chg[l]++;
     }
     UNLOCK();
     return ok;
@@ -441,11 +494,12 @@ void tn_mod_random(uint32_t l)
         return;
     LOCK();
     mod_random(l, next_seed());
+    chg[l]++;
     UNLOCK();
 }
 
 /* ------------------------------------------------------------ parameters --- */
-static const tn_param_info_t P_INFO[TN_P_N] = {
+static const tn_param_info_t P_INFO[TN_P_N] = {   /* (declared above, for the CCs) */
     [TN_P_LEVEL] = {0, LEVEL_MAX, LEVEL_UNITY, "LEVEL"},
     [TN_P_PAN] = {-PAN_MAX, PAN_MAX, 0, "PAN"},
     [TN_P_FILTER] = {-FLT_MAX, FLT_MAX, 0, "FILTER"},
@@ -593,11 +647,17 @@ int32_t tn_get(uint32_t l, int p)
 
 void tn_set(uint32_t l, int p, int32_t v)
 {
-    uint32_t e;
     if (!strip_ok(l) || p < 0 || p >= TN_P_N)
         return;
-    v = clampi(v, P_INFO[p].min, P_INFO[p].max);
     LOCK();
+    set_locked(l, p, v);
+    UNLOCK();
+}
+
+static void set_locked(uint32_t l, int p, int32_t v)   /* (the control lock held) */
+{
+    uint32_t e;
+    v = clampi(v, P_INFO[p].min, P_INFO[p].max);
     e = ui.engine[l];
     switch (p) {
     case TN_P_LEVEL: ui.level[l] = (int8_t)v; break;
@@ -633,8 +693,10 @@ void tn_set(uint32_t l, int p, int32_t v)
         break;
     case TN_P_OCTAVE: ui.oct[l] = (int8_t)v; break;   /* (from the next note) */
     case TN_P_CHANNEL:
-        strip_notes_off(l);
+        pthread_mutex_lock(&midi_lock);
+        strip_notes_off_held(l);
         tn_ch[l] = (uint8_t)v;
+        pthread_mutex_unlock(&midi_lock);
         break;
     case TN_P_PATH: ui.path[l] = (uint8_t)v; break;
     default:
@@ -655,7 +717,7 @@ void tn_set(uint32_t l, int p, int32_t v)
     }
     if (p <= TN_P_DELAY)
         level_pan_apply(l);
-    UNLOCK();
+    chg[l]++;
 }
 
 int32_t tn_master_get(int p)
@@ -687,6 +749,7 @@ void tn_master_set(int p, int32_t v)
         tn_vol = (uint8_t)v;
         vol_apply();
     }
+    mchg++;
     UNLOCK();
 }
 
@@ -854,6 +917,9 @@ int tn_state_load(const uint8_t *buf, size_t len)
     dl_apply();
     tn_vol = (uint8_t)clampi(st->vol, 0, 100);
     vol_apply();
+    for (l = 0; l < NLAYER; l++)
+        chg[l]++;
+    mchg++;
     UNLOCK();
     free(st);
     return 1;

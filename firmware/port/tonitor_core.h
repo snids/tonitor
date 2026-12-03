@@ -77,6 +77,8 @@ void tn_render(float *out, uint32_t frames);   /* interleaved stereo, -1 .. 1, a
 /* ---- MIDI in: one complete channel message (note on/off, CC); others ignored ---- */
 void tn_midi(const uint8_t *msg, uint32_t len);
 void tn_all_notes_off(void);
+int tn_param_cc(int p);          /* the CC that sets parameter p on its strip's channel, -1 none (whole range: 0 .. 127,
+                                  * 64 the middle of a centred one). 120 and 123: the strip's notes off */
 
 /* ---- sounds ---- */
 int tn_engine(uint32_t strip);
@@ -103,6 +105,9 @@ void tn_perf(uint32_t strip, int down);            /* PERF FX: pressed on strip 
 void tn_tick(void);                                /* call every ~10 ms: PERF FX's glide */
 
 /* ---- what to show ---- */
+uint32_t tn_changes(uint32_t strip);               /* counts each change to the strip's settings (the screen, MIDI CCs,
+                                                    * a new sound): read again when it moves */
+uint32_t tn_master_changes(void);                  /* .. the master's */
 int32_t tn_meter(uint32_t strip);                  /* the strip's level now, 0 .. 32767 */
 int tn_sounding(uint32_t strip);
 int32_t tn_load(void);                             /* the audio thread's load, percent of real time (smoothed) */
