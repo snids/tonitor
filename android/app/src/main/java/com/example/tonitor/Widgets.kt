@@ -17,6 +17,10 @@ const val TEXT_DIM = 0xFF9A9A9A.toInt()
 const val PANEL = 0xFF1C1C1C.toInt()
 const val CONTROL = 0xFF2C2C2C.toInt()
 
+// PERF FX's buttons: their own colour, and brighter while held.
+const val PERF_COLOUR = 0xFFE0442A.toInt()
+const val PERF_HELD = 0xFFFFD84A.toInt()
+
 // One colour per strip.
 val STRIP_COLOURS = intArrayOf(
     0xFFFFD600.toInt(), 0xFF00D6FF.toInt(), 0xFFFF5CD2.toInt(), 0xFF60FF60.toInt(),
@@ -44,6 +48,9 @@ fun rounded(colour: Int, radiusPx: Float, stroke: Int = 0, strokePx: Int = 0): G
 // A button that shows its value; a tap opens the list to choose from.
 class ChoiceButton(context: Context, sizeSp: Float = 15f) : TextView(context) {
     var choices: List<String> = emptyList()
+
+    // Shorter names for the button itself (the menu shows the full ones); null: the same.
+    var labels: List<String>? = null
     var index: Int = -1
         private set
     var onChoose: ((Int) -> Unit)? = null
@@ -70,7 +77,7 @@ class ChoiceButton(context: Context, sizeSp: Float = 15f) : TextView(context) {
 
     fun show(i: Int) {
         index = i
-        text = (choices.getOrNull(i) ?: "—") + "  ▾"
+        text = (labels?.getOrNull(i) ?: choices.getOrNull(i) ?: "—") + "  ▾"
     }
 }
 

@@ -61,3 +61,58 @@ The first build takes a few minutes: it compiles the firmware's C code for the t
 | `MidiMonitor.kt` | the MIDI coming in, for the status line |
 
 The engines run at 44.1 kHz, the FM-1's rate; Oboe converts that to the tablet's own rate.
+
+## Testing checklist
+
+Work through these at your own pace. For anything that fails, note what you did, what you expected and what
+happened (a screenshot helps), and for a crash or build error, copy the red text from Android Studio's **Logcat** or
+**Build** panel.
+
+### Sound and load
+- [ ] Every engine sounds on every strip: switch a strip through all eight engines and play each.
+- [ ] Several kinds per engine sound as expected (choosing a kind draws a new sound of it each time; NEW draws
+      another of the same kind).
+- [ ] With MidiSeq playing all eight strips: note the **load** and **peak** on the status line, single notes and
+      chords (write the numbers down).
+- [ ] Heavy use (chords on all strips, long releases): any crackles, dropouts, or notes cut short?
+- [ ] PERF held while everything plays: still clean?
+
+### MIDI from MidiSeq
+- [ ] Each strip plays only on its own channel; changing a strip's MIDI channel moves it.
+- [ ] Octave − / + transposes the strip's notes (from the next note).
+- [ ] Velocity: soft and hard notes differ (most clearly on BAYAREA, HIVE, OBRADOR).
+- [ ] CCs from MidiSeq move the faders on screen and the sound (see the MIDI table above): level, pan, macros,
+      filter, grains, crush, drive, sends, envelope, LFO rates, modulation amounts.
+- [ ] No stuck notes: stop MidiSeq mid-note; switch MidiSeq tracks off and on. ALL OFF clears everything.
+- [ ] Timing: while a strip's sound changes (choose a kind, NEW), the other strips' notes keep in time.
+- [ ] Tonitor in the background (MidiSeq on screen): it keeps playing, and the screen is up to date on return.
+
+### Page 1 (strips)
+- [ ] The header fits on every strip: number, MIDI channel, octave, path.
+- [ ] Each macro fader is named for the engine (they change with the engine); touching one shows its full name and
+      value above the faders.
+- [ ] Macros change the sound; double-tap returns a fader to its middle (the sound as drawn).
+- [ ] FX cycles filter / grains → crush / drive → reverb / delay; each fader works.
+- [ ] Level (double-tap: 0 dB) and pan.
+- [ ] Path (OPEN / AMB / EXP): new sounds lean that way.
+- [ ] Faders are comfortable to hit; labels are readable.
+- [ ] Tapping a strip's number outlines it and opens it on page 2.
+
+### Page 2 (MOD · FX)
+- [ ] Choosing a strip at the top shows its envelope, LFOs and modulation; colours follow the strip.
+- [ ] Envelope: moving a fader turns on OWN ENVELOPE and changes the sound; OWN ENVELOPE off returns to the
+      sound's own (the faders dim).
+- [ ] LFO shape, mode (FREE, NOTE, ONCE), rate and fade change the modulation heard.
+- [ ] Matrix: tap a square to route (e.g. LFO 1 → FILTER), set the amount, hear it; a fifth route is refused;
+      CLEAR removes one; RANDOM draws a modulation.
+- [ ] The matrix squares are wide enough to tap reliably.
+- [ ] Delay and reverb faders change the master effects.
+- [ ] PERF FX: HOLD (and PERF in the top bar) moves the effects; MIX, ALL STRIPS, STRIP FX, MASTER FX do what they
+      say.
+
+### Saving
+- [ ] Set up sounds and settings, leave the app (home button), close it from recent apps, open it again: all as it was.
+
+### Things to note for later
+- [ ] Anything that feels missing, awkward or too small.
+- [ ] Sounds you would want to keep (a way to save favourite sounds per strip is not built yet).

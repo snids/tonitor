@@ -149,17 +149,19 @@ class MainActivity : AppCompatActivity() {
         top.addView(status, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
 
         // PERF FX, held: on the chosen strip (or all, as set on page 2).
-        val perf = button("PERF", 14f) {}.apply {
+        val perf = button("PERF", 12f) {}.apply {
+            background = rounded(PERF_COLOUR, dp(4).toFloat())
+            maxLines = 1
             setOnTouchListener { v, e ->
                 when (e.actionMasked) {
                     MotionEvent.ACTION_DOWN -> {
-                        v.background = rounded(Color.WHITE, dp(4).toFloat())
+                        v.background = rounded(PERF_HELD, dp(4).toFloat())
                         (v as TextView).setTextColor(Color.BLACK)
                         val s = selected
                         Engine.post { TonitorBridge.perf(s, true) }
                     }
                     MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                        v.background = rounded(CONTROL, dp(4).toFloat())
+                        v.background = rounded(PERF_COLOUR, dp(4).toFloat())
                         (v as TextView).setTextColor(Color.WHITE)
                         val s = selected
                         Engine.post { TonitorBridge.perf(s, false) }
@@ -168,7 +170,7 @@ class MainActivity : AppCompatActivity() {
                 true
             }
         }
-        top.addView(perf, LinearLayout.LayoutParams(dp(72), LinearLayout.LayoutParams.WRAP_CONTENT).apply { marginEnd = dp(12) })
+        top.addView(perf, LinearLayout.LayoutParams(dp(84), LinearLayout.LayoutParams.WRAP_CONTENT).apply { marginEnd = dp(12) })
 
         volume = ParamFader(this, false, Color.WHITE).apply {
             setup("VOLUME", "VOLUME", 0, 100, 70, false)

@@ -20,8 +20,9 @@ class StripCard(context: Context, val strip: Int, private val onSelect: (Int) ->
         onChoose = { i -> set(TonitorBridge.P_CHANNEL, i) }
     }
     private val octave = context.text("OCT 0", 14f, Color.WHITE).apply { gravity = Gravity.CENTER }
-    private val path = ChoiceButton(context, 14f).apply {
+    private val path = ChoiceButton(context, 13f).apply {
         choices = Params.choices(TonitorBridge.P_PATH)
+        labels = listOf("OPEN", "AMB", "EXP")   // (the full names in its menu)
         onChoose = { i -> set(TonitorBridge.P_PATH, i) }
     }
     private val engine = ChoiceButton(context, 16f).apply {
@@ -74,9 +75,9 @@ class StripCard(context: Context, val strip: Int, private val onSelect: (Int) ->
         header.addView(channel)
         header.addView(spacer(), LayoutParams(0, 1, 1f))
         header.addView(context.button("−", 14f) { set(TonitorBridge.P_OCTAVE, octaveValue() - 1) })
-        header.addView(octave, LayoutParams(context.dp(58), LayoutParams.WRAP_CONTENT))
+        header.addView(octave, LayoutParams(context.dp(52), LayoutParams.WRAP_CONTENT))
         header.addView(context.button("+", 14f) { set(TonitorBridge.P_OCTAVE, octaveValue() + 1) })
-        header.addView(spacer(), LayoutParams(context.dp(8), 1))
+        header.addView(spacer(), LayoutParams(context.dp(6), 1))
         header.addView(path)
         addView(header)
 

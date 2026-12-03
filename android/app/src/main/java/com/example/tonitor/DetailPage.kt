@@ -54,10 +54,10 @@ class DetailPage(context: Context, private val onSelect: (Int) -> Unit) : Linear
     // Master.
     private val delay = List(4) { ParamFader(context, true, Color.WHITE) }
     private val reverb = List(4) { ParamFader(context, true, Color.WHITE) }
-    private val perfMix = ParamFader(context, false, Color.WHITE)
-    private val perfAll = ToggleButton(context, "ALL STRIPS", Color.WHITE)
-    private val perfTrack = ToggleButton(context, "STRIP FX", Color.WHITE)
-    private val perfMaster = ToggleButton(context, "MASTER FX", Color.WHITE)
+    private val perfMix = ParamFader(context, false, PERF_COLOUR)
+    private val perfAll = ToggleButton(context, "ALL STRIPS", PERF_COLOUR)
+    private val perfTrack = ToggleButton(context, "STRIP FX", PERF_COLOUR)
+    private val perfMaster = ToggleButton(context, "MASTER FX", PERF_COLOUR)
     private var master: MasterModel? = null
 
     init {
@@ -220,16 +220,17 @@ class DetailPage(context: Context, private val onSelect: (Int) -> Unit) : Linear
     private fun buildPerf(): LinearLayout {
         val box = context.panel("PERF FX")
         val hold = context.button("HOLD", 18f) {}.apply {
+            background = rounded(PERF_COLOUR, context.dp(4).toFloat())
             setOnTouchListener { v, e ->
                 when (e.actionMasked) {
                     MotionEvent.ACTION_DOWN -> {
-                        v.background = rounded(Color.WHITE, context.dp(4).toFloat())
+                        v.background = rounded(PERF_HELD, context.dp(4).toFloat())
                         (v as TextView).setTextColor(Color.BLACK)
                         val s = strip
                         Engine.post { TonitorBridge.perf(s, true) }
                     }
                     MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                        v.background = rounded(CONTROL, context.dp(4).toFloat())
+                        v.background = rounded(PERF_COLOUR, context.dp(4).toFloat())
                         (v as TextView).setTextColor(Color.WHITE)
                         val s = strip
                         Engine.post { TonitorBridge.perf(s, false) }
