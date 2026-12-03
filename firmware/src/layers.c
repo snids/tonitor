@@ -31,8 +31,12 @@
  * A loop's notes play on the layer's voices as the keys' do, and stay the loop's: a key lifted never ends a
  * note the loop is playing, nor the loop a note a key holds. The keys go on playing the layer over its loop. */
 
-#define NLAYER 6
-#define NVOICE 12                /* the voices of all the layers (FM and ANIMA) */
+#ifndef NLAYER
+#define NLAYER 6                 /* (the Android port, firmware/port: 8) */
+#endif
+#ifndef NVOICE
+#define NVOICE 12                /* the voices of all the layers (FM and ANIMA); (the Android port: more) */
+#endif
 enum { ENG_FM, ENG_ANIMA, ENG_CAL, ENG_RUS, ENG_DRUID, ENG_BAY, ENG_HIVE, ENG_OB, NENG };
 static const char *const ENG_NAME[NENG] = {"FM", "ANIMA", "CALIGULA", "RUSSOLO", "DRUID", "BAYAREA", "HIVE", "OBRADOR"};
 #include "midi.c"                /* (the MIDI settings, the notes sent out) */
@@ -541,6 +545,9 @@ static void lim_block(int32_t *env, int32_t *g, int32_t *x, uint32_t n)
 enum { EV_ON, EV_OFF, EV_ENGINE, EV_STOP, EV_LOOP_REC, EV_LOOP_PLAY, EV_LOOP_CLEAR, EV_LOOP_SET, EV_LOOPS, EV_LOOP_TRK, EV_LOOP_XP, EV_LOOP_MODE, EV_MIDI_OFF,
        EV_LATCH,                 /* (a key's note latched: its voice is never let go by the overload guard) */
        EV_LOOP_EMPTY, EV_LOOP_PACK, EV_LOOP_TAKES };   /* (the snapshots': snaps.c) */
+#ifndef RING_ACQUIRE
+#define RING_ACQUIRE() ((void)0)  /* (one core and its ISR: nothing to do; the Android port: a fence) */
+#endif
 typedef struct { uint8_t type, layer, note, val; } ev_t;
 #define EV_UNHEARD 0x80u         /* (EV_ON, EV_OFF: in val, a sequencer's note -- the looper does not record it) */
 #define EVQ 64u
@@ -1669,9 +1676,12 @@ static void loop_retune(void)
 static void events_take(void)        /* audio ISR, at a block start */
 {
     while (ev_r != ev_w) {
-        ev_t e = evq[ev_r % EVQ];
-        layer_t *y = &lay[e.layer];
+        ev_t e;
+        layer_t *y;
         uint32_t k;
+        RING_ACQUIRE();                          /* (the slot read after the index: the Android port's cores) */
+        e = evq[ev_r % EVQ];
+        y = &lay[e.layer];
         RING_PUBLISH();
         ev_r++;
         TELE(e.type);
@@ -2392,7 +2402,11 @@ static void mix_block(int32_t *out)
 /* ------------------------------------------------ the sounds (main loop) --- */
 /* the tracks' engines at the start (and in an empty session): FM, ANIMA, CALIGULA, HIVE, DRUID, BAYAREA (as on the
  * SMK-37 port, its build 29) */
+#ifdef PORT_ENG_START
+static const uint8_t ENG_START[NLAYER] = PORT_ENG_START;   /* (the Android port: one engine a strip) */
+#else
 static const uint8_t ENG_START[NLAYER] = {ENG_FM, ENG_ANIMA, ENG_CAL, ENG_HIVE, ENG_DRUID, ENG_BAY};
+#endif
 static void layers_init(void)
 {
     uint32_t l, k;

@@ -72,7 +72,9 @@ typedef struct {
     uint8_t rx_on, rx_mode, rx_mask;
     int8_t rx_k[4], rx_sk[4], rx_ak[6];
 } snap_t;
+#ifndef PORT                     /* (the FM-1's flash layout: the Android port keeps none) */
 typedef char snap_t_is_604[sizeof(snap_t) == 604u ? 1 : -1];   /* (sessions keep it as it is: a new layout, a new format) */
+#endif
 
 static snap_t snap_s[NSNAP] POOL;
 static snd_ent_t snd_tab[SND_N];

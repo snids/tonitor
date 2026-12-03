@@ -13,14 +13,14 @@ $PY tools/gen_font.py build/gen/tonitor_font.h >/dev/null
 $PY tools/gen_voice.py tools/voice_words.txt build/gen/voice_dict.h >/dev/null
 tests/check_target_ir.sh
 clang -O2 -std=gnu99 -Wall -Wextra -Wno-unused-parameter -Wno-sign-compare -Wno-unused-function -Werror \
-    -Ifirmware/src -Ibuild/gen tests/host/host.c -o build/host
+    -Ifirmware/src -Ibuild/gen tests/host/host.c -o build/host -lm
 build/host check
-clang -O2 -std=gnu99 -Wall -Wextra -Werror -Ifirmware/hal tests/host/flash_id.c -o build/flash_id
+clang -O2 -std=gnu99 -Wall -Wextra -Werror -Ifirmware/hal tests/host/flash_id.c -o build/flash_id -lm
 build/flash_id
 clang -O2 -std=gnu99 -Wall -Wextra -Wno-unused-function -Werror -Ifirmware/src -Ibuild/gen tests/host/voice_demo.c \
-    -o build/voice_demo
+    -o build/voice_demo -lm
 build/voice_demo -c
-clang -O2 -std=gnu99 -w -Ifirmware/src -Ibuild/gen tests/golden/golden.c -o build/golden
+clang -O2 -std=gnu99 -w -Ifirmware/src -Ibuild/gen tests/golden/golden.c -o build/golden -lm
 for g in 0 1 2 3 4 5 6; do
     build/golden $g | diff -q - tests/golden/gen$g.txt >/dev/null || { echo "FAIL golden: generation $g no longer draws its sounds again"; exit 1; }
 done
@@ -86,6 +86,15 @@ mv build/sounds/screen-*.ppm build/screens/
 build/host render build/sounds 3 > build/sounds/stats.txt
 build/host mix build/sounds
 build/host screens build/screens
+# the Android port's core (firmware/port): every kind of every engine, the parameters, the MIDI, the state, and an
+# audio thread beside the control calls
+for f in tonitor_tables.h tonitor_font.h voice_dict.h; do
+    cmp -s build/gen/$f firmware/port/gen/$f || { echo "FAIL port: firmware/port/gen/$f is stale (tools/port_gen.sh)"; exit 1; }
+done
+clang -O2 -std=gnu99 -Wall -Wextra -Wno-unused-parameter -Wno-sign-compare -Wno-unused-function -Werror \
+    -Ifirmware/src -Ifirmware/port -Ifirmware/port/gen firmware/port/tonitor_core.c tests/port/tn_cli.c -o build/tn_cli -lm -lpthread
+build/tn_cli check build/sounds
+build/tn_cli threads 3
 if [ -f build/tonitor.fwsc ] && command -v node >/dev/null; then    # the browser installer (after a build)
     $PY tests/web/python_facts.py build/tonitor.fwsc > build/facts.json
     node tests/web/test_fm1ota.mjs build/tonitor.fwsc build/facts.json

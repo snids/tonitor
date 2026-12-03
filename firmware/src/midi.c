@@ -19,7 +19,9 @@ typedef struct {
 #define MIDI_CFG_AUD 20u         /* (.. and before SETTINGS, build 73) */
 #define MIDI_CFG_RDR 21u         /* (.. and before SPEECH RATE, a test build of 73) */
 #define MIDI_CFG0 {{1, 2, 3, 4, 5, 6}, 16, {1, 2, 3, 4, 5, 6}, 1, 1, 0, 0, 1, 1, 0, 0, 1}
+#ifndef PORT                     /* (the FM-1's flash layout: the Android port keeps none) */
 _Static_assert(sizeof(midi_cfg_t) == MIDI_CFG_AUD + 2u, "SETTINGS after the older settings");
+#endif
 static midi_cfg_t mcfg = MIDI_CFG0;
 
 static uint16_t midi_held[NLAYER][8];            /* (each track's notes sent on, a bit each: one off each) */
