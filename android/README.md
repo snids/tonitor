@@ -64,6 +64,8 @@ The engines run at 44.1 kHz, the FM-1's rate; Oboe converts that to the tablet's
 
 ## Testing checklist
 
+The same list is in `NOTES.md` at the top of the repository, with the bugs found and ideas for later.
+
 Work through these at your own pace. For anything that fails, note what you did, what you expected and what
 happened (a screenshot helps), and for a crash or build error, copy the red text from Android Studio's **Logcat** or
 **Build** panel.

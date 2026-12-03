@@ -71,6 +71,13 @@ track in its own colour.
   any root.
 - **64 session slots** in the FM-1's flash: every track, sound, loop and setting.
 
+## Android app (this fork)
+
+`android/` holds an Android Studio project that runs Tonitor's eight engines, their macros, effects, modulation and
+the master delay and reverb on an Android tablet, played over MIDI (MidiSeq, controllers): eight strips, one per MIDI
+channel. See [android/README.md](android/README.md) to open and run it, and [NOTES.md](NOTES.md) for the testing
+checklist, known bugs and ideas. The engines are the firmware's own code (`firmware/port`), not a copy.
+
 ## Installing
 
 The easiest way is the **[browser installer](https://nzimas.github.io/tonitor/install.html)**: connect

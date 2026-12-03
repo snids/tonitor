@@ -1,0 +1,76 @@
+# Notes
+
+Open work and finished work for the Android app (`android/`). When something is fixed, move it from Bugs or Ideas
+to Done. The testing checklist is also in `android/README.md`.
+
+## Bugs
+
+## Ideas
+
+- Save favourite sounds per strip (a sound is its engine, kind and seed: small to keep).
+- Pitch bend (the firmware has none).
+- Set the voice count from the tablet's measured load.
+- Render at 48 kHz (the tablet's own rate) instead of converting from 44.1 kHz.
+
+## Testing
+
+Work through these at your own pace. For anything that fails, note what you did, what you expected and what
+happened (a screenshot helps), and for a crash or build error, copy the red text from Android Studio's **Logcat** or
+**Build** panel.
+
+### Sound and load
+- [ ] Every engine sounds on every strip: switch a strip through all eight engines and play each.
+- [ ] Several kinds per engine sound as expected (choosing a kind draws a new sound of it each time; NEW draws
+      another of the same kind).
+- [ ] With MidiSeq playing all eight strips: note the **load** and **peak** on the status line, single notes and
+      chords (write the numbers down).
+- [ ] Heavy use (chords on all strips, long releases): any crackles, dropouts, or notes cut short?
+- [ ] PERF held while everything plays: still clean?
+
+### MIDI from MidiSeq
+- [ ] Each strip plays only on its own channel; changing a strip's MIDI channel moves it.
+- [ ] Octave − / + transposes the strip's notes (from the next note).
+- [ ] Velocity: soft and hard notes differ (most clearly on BAYAREA, HIVE, OBRADOR).
+- [ ] CCs from MidiSeq move the faders on screen and the sound (see the MIDI table in `android/README.md`): level, pan, macros,
+      filter, grains, crush, drive, sends, envelope, LFO rates, modulation amounts.
+- [ ] No stuck notes: stop MidiSeq mid-note; switch MidiSeq tracks off and on. ALL OFF clears everything.
+- [ ] Timing: while a strip's sound changes (choose a kind, NEW), the other strips' notes keep in time.
+- [ ] Tonitor in the background (MidiSeq on screen): it keeps playing, and the screen is up to date on return.
+
+### Page 1 (strips)
+- [ ] The header fits on every strip: number, MIDI channel, octave, path.
+- [ ] Each macro fader is named for the engine (they change with the engine); touching one shows its full name and
+      value above the faders.
+- [ ] Macros change the sound; double-tap returns a fader to its middle (the sound as drawn).
+- [ ] FX cycles filter / grains → crush / drive → reverb / delay; each fader works.
+- [ ] Level (double-tap: 0 dB) and pan.
+- [ ] Path (OPEN / AMB / EXP): new sounds lean that way.
+- [ ] Faders are comfortable to hit; labels are readable.
+- [ ] Tapping a strip's number outlines it and opens it on page 2.
+
+### Page 2 (MOD · FX)
+- [ ] Choosing a strip at the top shows its envelope, LFOs and modulation; colours follow the strip.
+- [ ] Envelope: moving a fader turns on OWN ENVELOPE and changes the sound; OWN ENVELOPE off returns to the
+      sound's own (the faders dim).
+- [ ] LFO shape, mode (FREE, NOTE, ONCE), rate and fade change the modulation heard.
+- [ ] Matrix: tap a square to route (e.g. LFO 1 → FILTER), set the amount, hear it; a fifth route is refused;
+      CLEAR removes one; RANDOM draws a modulation.
+- [ ] The matrix squares are wide enough to tap reliably.
+- [ ] Delay and reverb faders change the master effects.
+- [ ] PERF FX: HOLD (and PERF in the top bar) moves the effects; MIX, ALL STRIPS, STRIP FX, MASTER FX do what they
+      say.
+
+### Saving
+- [ ] Set up sounds and settings, leave the app (home button), close it from recent apps, open it again: all as it was.
+
+### Things to note for later
+- [ ] Anything that feels missing, awkward or too small.
+- [ ] Sounds you would want to keep (a way to save favourite sounds per strip is not built yet).
+
+## Done
+
+- Phase 1: the firmware's engines as a C library (`firmware/port`), tested on the computer.
+- Phase 2: the Android Studio project: sound through Oboe, the MIDI device for MidiSeq, controllers, the state saved.
+- Phase 3: the two pages (strips; MOD · FX), every fader on a CC, MIDI never waiting on a new sound.
+- The path shown as OPEN / AMB / EXP so the strip header fits; PERF buttons in their own colour.
+- Full screen: the status and navigation bars hidden (a swipe shows them a moment).
