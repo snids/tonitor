@@ -164,7 +164,7 @@ static int32_t blk[2 * CTL];             /* the last block rendered .. */
 static uint32_t blk_at = CTL;            /* .. and how much of it is given out (CTL: none left) */
 static uint32_t ms_frac;
 static volatile int32_t load_q8;         /* the audio's load, percent x 256, smoothed */
-static uint8_t over_bits;
+static volatile int32_t peak_q8;         /* .. its peaks, falling back over ~0.5 s */
 
 /* one block of the ISR's */
 static void render_block(void)
@@ -229,15 +229,20 @@ void tn_render(float *out, uint32_t frames)
     }
     pthread_mutex_unlock(&audio_lock);
     __atomic_store_n(&render_at, mono_ns(), __ATOMIC_RELAXED);
-    if (frames) {                         /* the load, as the FM-1's ISR reckons it: late, or near, sheds a voice */
+    if (frames) {
+        /* the load: this call's time against the time its frames last. A phone runs a short burst slowly now and then
+         * (a small core, a low clock: its power saving), so voices are shed only when the load holds high -- averaged
+         * over ~32 calls (0.1 s or so), not on one slow call as the FM-1's ISR does: over 90 % a tail goes, over 100 %
+         * a held note if it must (layers.c) */
         uint64_t ns = cpu_ns() - t0, real = (uint64_t)frames * 1000000000u / FS;
         uint32_t pc = (uint32_t)(ns * 100u / (real ? real : 1u));
-        over_bits = (uint8_t)(over_bits << 1 | (pc > 90u));
-        if (pc >= 100u)
+        int32_t q = (int32_t)(pc > 400u ? 400u : pc) * 256;
+        load_q8 = (load_q8 * 31 + q) / 32;
+        peak_q8 = q > peak_q8 ? q : peak_q8 - peak_q8 / 128;
+        if (load_q8 >= 100 * 256)
             shed_req = 2;
-        else if ((over_bits & 3u) == 3u && !shed_req)
+        else if (load_q8 > 90 * 256 && !shed_req)
             shed_req = 1;
-        load_q8 = (load_q8 * 31 + (int32_t)(pc > 400u ? 400u : pc) * 256) / 32;
     }
 }
 
@@ -722,6 +727,7 @@ int tn_sounding(uint32_t l)
     return s;
 }
 int32_t tn_load(void) { return load_q8 / 256; }
+int32_t tn_load_peak(void) { return peak_q8 / 256; }
 int tn_voices(void) { return NVOICE; }
 
 /* ----------------------------------------------------------------- state --- */

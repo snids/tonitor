@@ -59,6 +59,9 @@ bool openStream() {
     gStream = stream;
     gDeviceRate.store(gStream->getHardwareSampleRate() > 0 ? gStream->getHardwareSampleRate()
                                                              : gStream->getSampleRate());
+    // Asks Android to keep the CPU fast enough for the audio callback (where the tablet supports it), rather than
+    // running it slowly on a small core to save power.
+    gStream->setPerformanceHintEnabled(true);
     tn_audio_running(1);
     r = gStream->requestStart();
     if (r != oboe::Result::OK) {
@@ -261,6 +264,11 @@ Java_com_example_tonitor_TonitorBridge_meter(JNIEnv *, jobject, jint strip) {
 extern "C" JNIEXPORT jint JNICALL
 Java_com_example_tonitor_TonitorBridge_load(JNIEnv *, jobject) {
     return tn_load();
+}
+
+extern "C" JNIEXPORT jint JNICALL
+Java_com_example_tonitor_TonitorBridge_loadPeak(JNIEnv *, jobject) {
+    return tn_load_peak();
 }
 
 extern "C" JNIEXPORT jint JNICALL

@@ -89,6 +89,7 @@ object TonitorBridge {
     // What to show. meter: 0 .. 32767. load: percent of real time.
     external fun meter(strip: Int): Int
     external fun load(): Int
+    external fun loadPeak(): Int
     external fun voices(): Int
 
     // The whole state, for saving to a file.

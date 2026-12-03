@@ -106,6 +106,7 @@ void tn_tick(void);                                /* call every ~10 ms: PERF FX
 int32_t tn_meter(uint32_t strip);                  /* the strip's level now, 0 .. 32767 */
 int tn_sounding(uint32_t strip);
 int32_t tn_load(void);                             /* the audio thread's load, percent of real time (smoothed) */
+int32_t tn_load_peak(void);                        /* .. its recent peak (one slow call), percent */
 int tn_voices(void);                               /* the voice pool's size */
 
 /* ---- state: everything above, as a blob ---- */

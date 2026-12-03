@@ -75,7 +75,7 @@ class MainActivity : AppCompatActivity() {
             val rate = TonitorBridge.deviceRate()
             val audio = if (TonitorBridge.isRunning()) "audio 44.1 kHz → ${rate / 100 / 10.0} kHz" else "audio off"
             val midi = midiInput.connected.let { if (it.isEmpty()) "no controller" else it.joinToString() }
-            status.text = "$audio   ·   load ${TonitorBridge.load()} %   ·   ${TonitorBridge.voices()} voices   ·   $midi\n" +
+            status.text = "$audio   ·   load ${TonitorBridge.load()} % (peak ${TonitorBridge.loadPeak()} %)   ·   ${TonitorBridge.voices()} voices   ·   $midi\n" +
                 "last MIDI in: ${MidiMonitor.last}"
             handler.postDelayed(this, 50)
         }
