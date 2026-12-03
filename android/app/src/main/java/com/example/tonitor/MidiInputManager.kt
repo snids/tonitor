@@ -78,7 +78,7 @@ class MidiInputManager(context: Context) {
 
     private fun createReceiver(): MidiReceiver {
         return object : MidiReceiver() {
-            private val parser = MidiParser { status, data1, data2 -> TonitorBridge.midi(status, data1, data2) }
+            private val parser = MidiParser { status, data1, data2 -> MidiMonitor.receive("controller", status, data1, data2) }
 
             override fun onSend(msg: ByteArray, offset: Int, count: Int, timestamp: Long) {
                 parser.feedAll(msg, offset, count)

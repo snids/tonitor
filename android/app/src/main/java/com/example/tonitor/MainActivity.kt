@@ -68,11 +68,15 @@ class MainActivity : AppCompatActivity() {
         override fun run() {
             for (s in strips) {
                 s.meter.value = meterFraction(TonitorBridge.meter(s.index))
+                // The strip's label is bright while notes arrive on its channel, dimmed otherwise.
+                val ch = s.info?.channel ?: 0
+                s.header.alpha = if (ch == 0 || MidiMonitor.recent(ch)) 1f else 0.55f
             }
             val rate = TonitorBridge.deviceRate()
             val audio = if (TonitorBridge.isRunning()) "audio 44.1 kHz → ${rate / 100 / 10.0} kHz" else "audio off"
             val midi = midiInput.connected.let { if (it.isEmpty()) "no controller" else it.joinToString() }
-            status.text = "$audio   ·   load ${TonitorBridge.load()} %   ·   ${TonitorBridge.voices()} voices   ·   $midi"
+            status.text = "$audio   ·   load ${TonitorBridge.load()} %   ·   ${TonitorBridge.voices()} voices   ·   $midi\n" +
+                "last MIDI in: ${MidiMonitor.last}"
             handler.postDelayed(this, 50)
         }
     }

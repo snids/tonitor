@@ -8,7 +8,7 @@ import android.media.midi.MidiReceiver
 class MidiSynthService : MidiDeviceService() {
 
     private val receiver = object : MidiReceiver() {
-        private val parser = MidiParser { status, data1, data2 -> TonitorBridge.midi(status, data1, data2) }
+        private val parser = MidiParser { status, data1, data2 -> MidiMonitor.receive("app", status, data1, data2) }
 
         override fun onSend(msg: ByteArray, offset: Int, count: Int, timestamp: Long) {
             parser.feedAll(msg, offset, count)
