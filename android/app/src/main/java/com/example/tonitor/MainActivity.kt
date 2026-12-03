@@ -19,6 +19,7 @@ import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import kotlin.math.log10
 
 class MainActivity : AppCompatActivity() {
@@ -72,13 +73,15 @@ class MainActivity : AppCompatActivity() {
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         midiInput = MidiInputManager(this)
         val screen = buildScreen()
-        // The app draws behind the status and navigation bars (Android 15 and later): keep clear of them.
+        // The status and navigation bars are hidden (hideSystemBars): the controls take the whole screen. A swipe in
+        // from the edge shows the bars for a moment, over the controls. Only a camera cutout is kept clear of.
         ViewCompat.setOnApplyWindowInsetsListener(screen) { v, insets ->
-            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
-            v.setPadding(bars.left + dp(12), bars.top + dp(6), bars.right + dp(12), bars.bottom + dp(6))
+            val cut = insets.getInsets(WindowInsetsCompat.Type.displayCutout())
+            v.setPadding(cut.left + dp(10), cut.top + dp(6), cut.right + dp(10), cut.bottom + dp(6))
             insets
         }
         setContentView(screen)
+        hideSystemBars()
         showPage(0)
         select(0)
     }
@@ -90,6 +93,18 @@ class MainActivity : AppCompatActivity() {
         seen.fill(-1)          // read everything again
         masterSeen = -1
         handler.post(refresh)
+    }
+
+    // Full screen: no status bar, no navigation bar. Swipe in from an edge to show them briefly.
+    private fun hideSystemBars() {
+        val controller = WindowInsetsControllerCompat(window, window.decorView)
+        controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        controller.hide(WindowInsetsCompat.Type.systemBars())
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) hideSystemBars()      // hidden again after a menu, a dialog or another app
     }
 
     override fun onStop() {
