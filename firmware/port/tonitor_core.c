@@ -156,7 +156,9 @@ static int ses_flash_prog(uint32_t off, const void *p, uint32_t n)
 static pthread_mutex_t ctl_lock = PTHREAD_MUTEX_INITIALIZER;
 #define LOCK() pthread_mutex_lock(&ctl_lock)
 #define UNLOCK() pthread_mutex_unlock(&ctl_lock)
+static pthread_mutex_t audio_lock = PTHREAD_MUTEX_INITIALIZER;   /* whoever renders a block (uncontended: see host_pump) */
 static volatile int audio_on;            /* the app's stream runs: tn_render is called */
+static uint64_t render_at;               /* when tn_render last ran (monotonic ns; __atomic) */
 static int inited;
 static int32_t blk[2 * CTL];             /* the last block rendered .. */
 static uint32_t blk_at = CTL;            /* .. and how much of it is given out (CTL: none left) */
@@ -174,14 +176,26 @@ static void render_block(void)
     ms_frac %= FS;
 }
 
-/* the main loop waits for the ISR to take something (a sound published, the events): with the audio running, it
- * runs on its own thread -- give it room; stopped, render here (the control lock held: tn_render is not running) */
+static uint64_t mono_ns(void)
+{
+    struct timespec t;
+    clock_gettime(CLOCK_MONOTONIC, &t);
+    return (uint64_t)t.tv_sec * 1000000000u + (uint64_t)t.tv_nsec;
+}
+
+/* the main loop waits for the ISR to take something (a sound published, the events). With the audio running, it
+ * does so on its own thread: wait a moment. Stopped -- or stalled 100 ms, the stream lost without word (a device
+ * gone) -- render a block here, or the wait would never end */
 static void host_pump(void)
 {
-    if (audio_on)
-        sched_yield();
-    else
-        render_block();
+    if (audio_on && mono_ns() - __atomic_load_n(&render_at, __ATOMIC_RELAXED) < 100000000u) {
+        struct timespec d = {0, 200000};
+        nanosleep(&d, 0);
+        return;
+    }
+    pthread_mutex_lock(&audio_lock);
+    render_block();
+    pthread_mutex_unlock(&audio_lock);
 }
 
 static uint64_t cpu_ns(void)
@@ -199,6 +213,7 @@ void tn_render(float *out, uint32_t frames)
 {
     uint64_t t0 = cpu_ns();
     uint32_t n = frames, i;
+    pthread_mutex_lock(&audio_lock);
     while (n) {
         uint32_t take;
         if (blk_at >= CTL)
@@ -212,6 +227,8 @@ void tn_render(float *out, uint32_t frames)
         blk_at += take;
         n -= take;
     }
+    pthread_mutex_unlock(&audio_lock);
+    __atomic_store_n(&render_at, mono_ns(), __ATOMIC_RELAXED);
     if (frames) {                         /* the load, as the FM-1's ISR reckons it: late, or near, sheds a voice */
         uint64_t ns = cpu_ns() - t0, real = (uint64_t)frames * 1000000000u / FS;
         uint32_t pc = (uint32_t)(ns * 100u / (real ? real : 1u));
@@ -264,6 +281,7 @@ int tn_init(uint32_t seed)
 void tn_audio_running(int on)
 {
     LOCK();
+    __atomic_store_n(&render_at, mono_ns(), __ATOMIC_RELAXED);   /* (the stream's first callback a moment away) */
     RING_PUBLISH();
     audio_on = on;
     RING_PUBLISH();

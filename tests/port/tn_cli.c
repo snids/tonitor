@@ -464,7 +464,7 @@ static int cmd_midi(const char *in, const char *out)
 }
 
 /* as on the tablet: an audio thread rendering in real time, the control calls from another */
-static volatile int th_stop;
+static volatile int th_stop, th_stall;
 static volatile size_t th_bad, th_blocks;
 static void *th_audio(void *arg)
 {
@@ -474,6 +474,12 @@ static void *th_audio(void *arg)
     clock_gettime(CLOCK_MONOTONIC, &next);
     while (!th_stop) {
         uint32_t i;
+        if (th_stall) {                          /* (the stream lost without word: nothing rendered) */
+            struct timespec d = {0, 1000000L};
+            nanosleep(&d, 0);
+            clock_gettime(CLOCK_MONOTONIC, &next);
+            continue;
+        }
         tn_render(buf, 192);                     /* (Android's usual burst: 192 frames, ~4.4 ms) */
         for (i = 0; i < 2u * 192u; i++)
             if (!isfinite(buf[i]) || fabsf(buf[i]) > 1.0001f)
@@ -522,6 +528,13 @@ static int cmd_threads(double secs)
         nanosleep(&d, 0);
         clock_gettime(CLOCK_MONOTONIC, &t);
     } while ((double)(t.tv_sec - t0.tv_sec) + (t.tv_nsec - t0.tv_nsec) / 1e9 < secs);
+    th_stall = 1;                                /* the audio stops without word: the control calls still return */
+    for (int i = 0; i < 4; i++)
+        if (!tn_new_sound(0, -1)) {              /* (the same strip: each waits for the last to be taken) */
+            printf("FAIL: threads: no new sound with the audio stalled\n");
+            th_bad++;
+        }
+    th_stall = 0;
     tn_all_notes_off();
     th_stop = 1;
     pthread_join(th, 0);

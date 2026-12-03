@@ -68,7 +68,8 @@ typedef struct {
 /* ---- life ---- */
 int tn_init(uint32_t seed);      /* once; 0 ok. seed 0: sounds drawn from the clock, as on the FM-1; else the same
                                   * sounds every run (tests) */
-void tn_audio_running(int on);   /* the app's audio stream started (1) or stopped (0) */
+void tn_audio_running(int on);   /* the app's audio stream started (1) or stopped (0). If it stops calling tn_render
+                                  * without saying so, the control calls render for themselves after 100 ms */
 
 /* ---- the audio thread ---- */
 void tn_render(float *out, uint32_t frames);   /* interleaved stereo, -1 .. 1, any number of frames */
