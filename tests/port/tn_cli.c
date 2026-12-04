@@ -172,7 +172,23 @@ static void check_routing(void)
         FAIL("strip 2 sounds with its channel off");
     midi3(0x81, 60, 0);
     tn_set(1, TN_P_CHANNEL, 2);
-    printf("routing ok\n");
+    {   /* muted: strip 2 plays but nothing of it is heard (the whole mix silent, its sends too) */
+        stats_t st = {0};
+        tn_set(1, TN_P_MUTE, 1);
+        run(6.0, 0, 0);
+        midi3(0x91, 60, 100);
+        run(0.4, &st, 0);
+        midi3(0x81, 60, 0);
+        if (tn_meter(1) > 50 || st.peak > 1e-4)
+            FAIL("muted strip 2: level %d, mix peak %.5f", tn_meter(1), st.peak);
+        tn_set(1, TN_P_MUTE, 0);
+        midi3(0x91, 60, 100);
+        run(0.4, 0, 0);
+        midi3(0x81, 60, 0);
+        if (tn_meter(1) < 300)
+            FAIL("strip 2 silent after unmute: level %d", tn_meter(1));
+    }
+    printf("routing ok (and mute)\n");
 }
 
 static void check_octave(void)

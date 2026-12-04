@@ -31,6 +31,9 @@
  * A loop's notes play on the layer's voices as the keys' do, and stay the loop's: a key lifted never ends a
  * note the loop is playing, nor the loop a note a key holds. The keys go on playing the layer over its loop. */
 
+#ifndef LAY_MUTED
+#define LAY_MUTED(l) 0           /* (the Android port: a strip muted, its level and sends to nothing) */
+#endif
 #ifndef NLAYER
 #define NLAYER 6                 /* (the Android port, firmware/port: 8) */
 #endif
@@ -2170,7 +2173,7 @@ static void layer_block(uint32_t l, int32_t *mixl, int32_t *mixr, int32_t *rvin,
     int32_t m_gr = mod_val(l, MD_GR, lay_gr[l], -FLT_MAX, FLT_MAX);   /* (the knobs as the modulation moves them) */
     if (!any && !(gran[l].tail && (m_gr || gran[l].amt))) {   /* (grains ring on a while after the voices) */
         y->meter -= y->meter >> 4;
-        y->g = lay_gain[l];
+        y->g = LAY_MUTED(l) ? 0 : lay_gain[l];
         y->pl = lay_pl[l];
         y->pr = lay_pr[l];
         y->sd = lay_send[l];
@@ -2217,6 +2220,8 @@ static void layer_block(uint32_t l, int32_t *mixl, int32_t *mixr, int32_t *rvin,
         }
         if (lay_duck[l])                          /* (a morph changing the sound: down, then up again) */
             g1 -= mulq15(g1, lay_duck[l]);
+        if (LAY_MUTED(l))                         /* (glides to nothing over the block, as the level does) */
+            g1 = 0;
         if (mst[l].off[MD_PAN]) {                 /* (.. its pan) */
             int32_t ph = (int32_t)((uint32_t)(mod_val(l, MD_PAN, lay_pan[l], -PAN_MAX, PAN_MAX) + PAN_MAX) *
                                    (0x40000000u / (2u * PAN_MAX)));

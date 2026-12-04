@@ -41,7 +41,8 @@ object TonitorBridge {
     const val MOD_SLOTS = 4
     const val MOD_SOURCES = 6    // OFF, LFO 1, LFO 2, VELOCITY, KEY, RANDOM
     const val MOD_DESTS = 14     // the 4 macros, FILTER, GRAINS, CRUSH, DRIVE, REVERB, DELAY, LEVEL, PAN, LFO 1 RATE, LFO 2 RATE
-    const val P_COUNT = 40
+    const val P_MUTE = 40        // 0 / 1: the strip silent (its level and sends to nothing)
+    const val P_COUNT = 41
 
     // The master's (TN_M_*).
     const val M_REV_SIZE = 0

@@ -115,6 +115,8 @@ static void midi_out_event(uint32_t pkt) { (void)pkt; }
 #define MQ 64u
 static uint32_t midi_in_q[MQ];
 static volatile uint32_t mi_w, mi_r;
+static volatile uint8_t tn_mute[NLAYER];   /* TN_P_MUTE: read by the audio thread (layers.c's LAY_MUTED) */
+#define LAY_MUTED(l) (tn_mute[l])
 #include "layers.c"
 
 /* the panel: none */
@@ -540,6 +542,7 @@ static const tn_param_info_t P_INFO[TN_P_N] = {   /* (declared above, for the CC
     [TN_P_MODD_SRC] = {0, MSRC_N - 1, 0, "MOD D FROM"},
     [TN_P_MODD_DST] = {0, MD_N - 1, 0, "MOD D TO"},
     [TN_P_MODD_AMT] = {-100, 100, 0, "MOD D AMOUNT"},
+    [TN_P_MUTE] = {0, 1, 0, "MUTE"},
 };
 static tn_param_info_t M_INFO[TN_M_N] = {
     [TN_M_REV_SIZE] = {0, 100, 0, "SIZE"},
@@ -630,6 +633,7 @@ int32_t tn_get(uint32_t l, int p)
     case TN_P_OCTAVE: v = ui.oct[l]; break;
     case TN_P_CHANNEL: v = tn_ch[l]; break;
     case TN_P_PATH: v = ui.path[l]; break;
+    case TN_P_MUTE: v = tn_mute[l]; break;
     default:
         if (p <= TN_P_LFO2_FADE) {
             const mlfo_t *f = &lay_mod[l].lfo[(p - TN_P_LFO1_SHAPE) / 4];
@@ -699,6 +703,7 @@ static void set_locked(uint32_t l, int p, int32_t v)   /* (the control lock held
         pthread_mutex_unlock(&midi_lock);
         break;
     case TN_P_PATH: ui.path[l] = (uint8_t)v; break;
+    case TN_P_MUTE: tn_mute[l] = (uint8_t)v; break;
     default:
         if (p <= TN_P_LFO2_FADE) {
             mlfo_t *f = &lay_mod[l].lfo[(p - TN_P_LFO1_SHAPE) / 4];
@@ -800,7 +805,7 @@ typedef struct {
     uint8_t kind, pad[3];
 } tn_snd_t;
 typedef struct {
-    uint8_t engine, path, chan, pad;
+    uint8_t engine, path, chan, mute;   /* (mute: was padding, 0 in older states) */
     int8_t oct, level, pan, flt, gr, cr, dist, send, dsend, pad2[3];
     int8_t mac[NENG][NMAC];
     int8_t env[NENG][4];
@@ -840,6 +845,7 @@ size_t tn_state_save(uint8_t *buf, size_t cap)
         s->engine = ui.engine[l];
         s->path = ui.path[l];
         s->chan = tn_ch[l];
+        s->mute = tn_mute[l];
         s->oct = ui.oct[l];
         s->level = ui.level[l];
         s->pan = ui.pan[l];
@@ -890,6 +896,7 @@ int tn_state_load(const uint8_t *buf, size_t len)
         ui.engine[l] = s->engine < NENG ? s->engine : 0;
         ui.path[l] = s->path < PATH_N ? s->path : PATH_OPEN;
         tn_ch[l] = s->chan <= 16u ? s->chan : 0;
+        tn_mute[l] = s->mute ? 1u : 0u;
         ui.oct[l] = (int8_t)clampi(s->oct, -3, 3);
         ui.level[l] = (int8_t)clampi(s->level, 0, LEVEL_MAX);
         ui.pan[l] = (int8_t)clampi(s->pan, -PAN_MAX, PAN_MAX);

@@ -43,6 +43,8 @@ happened (a screenshot helps), and for a crash or build error, copy the red text
 - [ ] Each macro fader is named for the engine (they change with the engine); touching one shows its full name and
       value above the faders.
 - [ ] Macros change the sound; double-tap returns a fader to its middle (the sound as drawn).
+- [ ] MUTE (left of NEW) silences the strip at once, its reverb and delay sends too, without a click; it lights
+      white and the line under it says MUTED; unmuting brings it back; it is remembered after closing the app.
 - [ ] NEW (in the strip's colour, two rows tall) draws another sound of the same kind; easy to hit.
 - [ ] FX (at the left, under the engine) cycles filter / grains → crush / drive → reverb / delay; each fader works.
 - [ ] Level (double-tap: 0 dB) and pan.
@@ -93,3 +95,5 @@ happened (a screenshot helps), and for a crash or build error, copy the red text
 - Strips: the "macros: CC 16–19" line taken off (the CCs are on page 3 now); the FX button at the left; NEW two rows
   tall, in the strip's colour.
 - Page 3: the MIDI CC guide under the channel lights (read from the synth's own CC map).
+- Strips: MUTE (the strip's level and sends to nothing, gliding over a block: no click; kept in the state). In the
+  core as TN_P_MUTE, through a LAY_MUTED hook in layers.c that the FM-1 build leaves off.

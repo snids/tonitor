@@ -45,6 +45,7 @@ enum {
     TN_P_MODB_SRC, TN_P_MODB_DST, TN_P_MODB_AMT,
     TN_P_MODC_SRC, TN_P_MODC_DST, TN_P_MODC_AMT,
     TN_P_MODD_SRC, TN_P_MODD_DST, TN_P_MODD_AMT,
+    TN_P_MUTE,                   /* 0 / 1: the strip silent (its level and sends to nothing; it still plays) */
     TN_P_N
 };
 
