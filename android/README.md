@@ -23,6 +23,12 @@ move).
 MIDI channel, and the CCs a strip answers to) and the master EQ: eight bands (60 Hz .. 8 kHz, ±12 dB) on everything, at the very end of the chain.
 Double-tap a band or press FLAT to flatten it. The EQ is kept in the app's preferences.
 
+**Page 4, PATCHES:** strip patches at the left: **SAVE STRIP n** saves the chosen strip's sounds and settings under a
+name; tap a name to load it onto the chosen strip (choose it with the numbers at the top), which keeps its own MIDI
+channel and mute. Setups at the right: **SAVE SETUP** saves everything (the eight strips, the master effects and
+volume, the EQ); tap a name to load it (it asks first). Each can be renamed or deleted. They are files in the app's
+own storage (`patches/strip`, `patches/setup`), so uninstalling the app removes them.
+
 **Top bar:** the pages, **PERF** (held), the volume, ALL OFF.
 
 ## MIDI
@@ -59,8 +65,9 @@ The first build takes a few minutes: it compiles the firmware's C code for the t
 | `Engine.kt` | starts and stops the sound, saves the state (and the EQ), runs the slow calls on a thread of their own |
 | `MidiSynthService.kt` | the synth as a MIDI device other apps can play |
 | `MidiInputManager.kt`, `MidiParser.kt` | MIDI controllers, and turning MIDI bytes into messages (after Mutables) |
-| `MainActivity.kt` | the screen: the top bar, the three pages, and following the synth |
-| `StripCard.kt`, `DetailPage.kt`, `OutputPage.kt` | page 1's strips, page 2, page 3 |
+| `MainActivity.kt` | the screen: the top bar, the four pages, and following the synth |
+| `StripCard.kt`, `DetailPage.kt`, `OutputPage.kt`, `PatchPage.kt` | page 1's strips, page 2, page 3, page 4 |
+| `Patches.kt` | the saved patches and setups, as files |
 | `Params.kt`, `Widgets.kt`, `Fader.kt` | the parameters' ranges and names; buttons, menus and faders |
 | `MidiMonitor.kt` | the MIDI coming in, for the monitor |
 
@@ -127,9 +134,19 @@ happened (a screenshot helps), and for a crash or build error, copy the red text
       double-tap a band or FLAT returns it to flat.
 - [ ] The EQ is as it was after closing and opening the app.
 
+### Page 4 (PATCHES)
+- [ ] SAVE STRIP n (in the strip's colour) offers a name (engine and kind); saved, it appears in the list with its
+      engine. Saving under a name already used asks before replacing.
+- [ ] Tap a strip patch: it loads onto the chosen strip (choose with the numbers at the top) — the same sound,
+      macros, effects, envelope, LFOs and modulation; the strip's MIDI channel and mute stay as they were.
+- [ ] A patch saved from one strip loads onto another strip and sounds the same.
+- [ ] SAVE SETUP, change things, load the setup (it asks first): all eight strips, the master effects, volume and
+      EQ come back.
+- [ ] RENAME and DELETE (asks first) work; the lists stay in alphabetical order.
+- [ ] Patches are still there after closing and reopening the app.
+
 ### Saving
 - [ ] Set up sounds and settings, leave the app (home button), close it from recent apps, open it again: all as it was.
 
 ### Things to note for later
 - [ ] Anything that feels missing, awkward or too small.
-- [ ] Sounds you would want to keep (a way to save favourite sounds per strip is not built yet).

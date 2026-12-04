@@ -351,6 +351,32 @@ Java_com_example_tonitor_TonitorBridge_tick(JNIEnv *, jobject) {
     tn_tick();
 }
 
+// ---- one strip as a patch ----
+
+extern "C" JNIEXPORT jbyteArray JNICALL
+Java_com_example_tonitor_TonitorBridge_stripPatchSave(JNIEnv *env, jobject, jint strip) {
+    size_t n = tn_strip_patch_size();
+    std::unique_ptr<uint8_t[]> buf(new uint8_t[n]);
+    size_t got = tn_strip_patch_save(static_cast<uint32_t>(strip), buf.get(), n);
+    if (!got) {
+        return nullptr;
+    }
+    jbyteArray a = env->NewByteArray(static_cast<jsize>(got));
+    env->SetByteArrayRegion(a, 0, static_cast<jsize>(got), reinterpret_cast<const jbyte *>(buf.get()));
+    return a;
+}
+
+extern "C" JNIEXPORT jboolean JNICALL
+Java_com_example_tonitor_TonitorBridge_stripPatchLoad(JNIEnv *env, jobject, jint strip, jbyteArray data) {
+    if (!data) {
+        return false;
+    }
+    jsize n = env->GetArrayLength(data);
+    std::unique_ptr<uint8_t[]> buf(new uint8_t[n > 0 ? n : 1]);
+    env->GetByteArrayRegion(data, 0, n, reinterpret_cast<jbyte *>(buf.get()));
+    return tn_strip_patch_load(static_cast<uint32_t>(strip), buf.get(), static_cast<size_t>(n)) != 0;
+}
+
 // ---- the master EQ ----
 
 extern "C" JNIEXPORT void JNICALL

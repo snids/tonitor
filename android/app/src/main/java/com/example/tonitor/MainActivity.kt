@@ -1,7 +1,8 @@
 // MainActivity.kt
 // The screen: a top bar (pages, PERF FX, volume, all notes off) over page 1 (the eight strips), page 2 (the chosen
-// strip's envelope, LFOs and modulation, and the master effects) or page 3 (the monitor and the master EQ). It follows
-// the synth: whatever changes a setting (the screen, a MIDI CC, a new sound) shows within a tenth of a second.
+// strip's envelope, LFOs and modulation, and the master effects), page 3 (the monitor and the master EQ) or page 4
+// (saved patches). It follows the synth: whatever changes a setting (the screen, a MIDI CC, a new sound) shows within a
+// tenth of a second.
 package com.example.tonitor
 
 import android.annotation.SuppressLint
@@ -29,6 +30,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var pageStrips: LinearLayout
     private lateinit var pageDetail: DetailPage
     private lateinit var pageOutput: OutputPage
+    private lateinit var pagePatches: PatchPage
     private lateinit var tabs: List<TextView>
     private val cards = ArrayList<StripCard>()
     private val handler = Handler(Looper.getMainLooper())
@@ -137,9 +139,11 @@ class MainActivity : AppCompatActivity() {
         }
         pageDetail = DetailPage(this) { i -> select(i) }
         pageOutput = OutputPage(this)
+        pagePatches = PatchPage(this) { i -> select(i) }
         pages.addView(pageStrips)
         pages.addView(pageDetail)
         pages.addView(pageOutput)
+        pages.addView(pagePatches)
         root.addView(pages, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
         return root
     }
@@ -152,7 +156,9 @@ class MainActivity : AppCompatActivity() {
             setPadding(dp(4), 0, dp(4), dp(4))
         }
         top.addView(text("TONITOR", 20f, Color.WHITE, bold = true).apply { setPadding(0, 0, dp(16), 0) })
-        tabs = listOf("STRIPS", "MOD · FX", "EQ · MONITOR").mapIndexed { i, name -> button(name, 14f) { showPage(i) } }
+        tabs = listOf("STRIPS", "MOD · FX", "EQ · MONITOR", "PATCHES").mapIndexed { i, name ->
+            button(name, 14f) { showPage(i) }
+        }
         tabs.forEachIndexed { i, t ->
             top.addView(t, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
                 if (i > 0) marginStart = dp(6)
@@ -200,7 +206,9 @@ class MainActivity : AppCompatActivity() {
         pageStrips.visibility = if (n == 0) View.VISIBLE else View.GONE
         pageDetail.visibility = if (n == 1) View.VISIBLE else View.GONE
         pageOutput.visibility = if (n == 2) View.VISIBLE else View.GONE
+        pagePatches.visibility = if (n == 3) View.VISIBLE else View.GONE
         if (n == 2) pageOutput.showEq()
+        if (n == 3) pagePatches.refresh()
         tabs.forEachIndexed { i, t ->
             t.background = rounded(if (n == i) Color.WHITE else CONTROL, dp(4).toFloat())
             t.setTextColor(if (n == i) Color.BLACK else Color.WHITE)
@@ -212,6 +220,7 @@ class MainActivity : AppCompatActivity() {
         selected = i
         cards.forEach { it.selectedStrip = it.strip == i }
         pageDetail.select(i)
+        pagePatches.select(i)
         readStrip(i)
     }
 
@@ -219,6 +228,7 @@ class MainActivity : AppCompatActivity() {
         Engine.post({ StripModel.read(i) }) { m ->
             cards[i].show(m)
             pageDetail.show(m)
+            pagePatches.show(m)
         }
     }
 

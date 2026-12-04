@@ -120,6 +120,12 @@ size_t tn_state_size(void);
 size_t tn_state_save(uint8_t *buf, size_t cap);    /* bytes written, 0 if cap is too small */
 int tn_state_load(const uint8_t *buf, size_t len); /* 1 ok, 0 not a state */
 
+/* ---- one strip as a patch: its sounds (every engine's), engine, path, octave, level, pan, effects, macros,
+ * envelope, LFOs and modulation. Loaded onto any strip, which keeps its own MIDI channel and mute ---- */
+size_t tn_strip_patch_size(void);
+size_t tn_strip_patch_save(uint32_t strip, uint8_t *buf, size_t cap);   /* bytes written, 0 if cap is too small */
+int tn_strip_patch_load(uint32_t strip, const uint8_t *buf, size_t len); /* 1 ok, 0 not a patch */
+
 #ifdef __cplusplus
 }
 #endif

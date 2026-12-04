@@ -314,6 +314,46 @@ static void check_state(void)
     printf("state ok (%zu bytes)\n", n);
 }
 
+static void check_patch(void)
+{   /* strip 3's patch onto strip 6: everything strip 3 has, but strip 6 keeps its channel and mute */
+    size_t n = tn_strip_patch_size();
+    uint8_t *a = malloc(n);
+    int p;
+    int32_t ch6;
+    tn_set_engine(2, 4);
+    tn_new_sound(2, -1);
+    tn_set(2, TN_P_MACRO3, -22);
+    tn_set(2, TN_P_GRAIN, 31);
+    tn_set(2, TN_P_LFO2_RATE, 9);
+    tn_set(2, TN_P_MODA_SRC, 2);
+    tn_set(5, TN_P_MUTE, 1);
+    ch6 = tn_get(5, TN_P_CHANNEL);
+    if (tn_strip_patch_save(2, a, n) != n)
+        FAIL("patch: not saved");
+    if (tn_strip_patch_save(2, a, n - 1))
+        FAIL("patch: saved into too little room");
+    if (!tn_strip_patch_load(5, a, n))
+        FAIL("patch: not loaded");
+    if (tn_engine(5) != tn_engine(2) || tn_kind(5) != tn_kind(2))
+        FAIL("patch: strip 6 engine %d kind %d, strip 3 %d %d", tn_engine(5), tn_kind(5), tn_engine(2), tn_kind(2));
+    for (p = 0; p < TN_P_N; p++) {
+        if (p == TN_P_CHANNEL || p == TN_P_MUTE)
+            continue;
+        if (tn_get(5, p) != tn_get(2, p))
+            FAIL("patch: %s %d on strip 6, %d on strip 3", tn_param_info(p)->name, tn_get(5, p), tn_get(2, p));
+    }
+    if (tn_get(5, TN_P_CHANNEL) != ch6 || tn_get(5, TN_P_MUTE) != 1)
+        FAIL("patch: strip 6's channel or mute changed");
+    if (strcmp(tn_macro_name(5, 0), tn_macro_name(2, 0)))
+        FAIL("patch: macro names differ");
+    a[0] ^= 1;
+    if (tn_strip_patch_load(5, a, n))
+        FAIL("patch: a broken patch loaded");
+    tn_set(5, TN_P_MUTE, 0);
+    free(a);
+    printf("patch ok (%zu bytes)\n", n);
+}
+
 static void check_perf(void)
 {
     stats_t st = {0};
@@ -368,6 +408,7 @@ static int cmd_check(const char *dir)
     check_octave();
     check_params();
     check_state();
+    check_patch();
     check_perf();
     load_test(0);
     printf(fails ? "port: %d FAILURES\n" : "port: ok\n", fails);

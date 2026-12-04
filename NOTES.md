@@ -7,8 +7,7 @@ to Done. The testing checklist is also in `android/README.md`.
 
 ## Ideas
 
-- A fourth page: the manual, inside the app (not now).
-- Save favourite sounds per strip (a sound is its engine, kind and seed: small to keep).
+- A fifth page: the manual, inside the app (not now).
 - Pitch bend (the firmware has none).
 - Set the voice count from the tablet's measured load.
 - Render at 48 kHz (the tablet's own rate) instead of converting from 44.1 kHz.
@@ -72,12 +71,22 @@ happened (a screenshot helps), and for a crash or build error, copy the red text
       double-tap a band or FLAT returns it to flat.
 - [ ] The EQ is as it was after closing and opening the app.
 
+### Page 4 (PATCHES)
+- [ ] SAVE STRIP n (in the strip's colour) offers a name (engine and kind); saved, it appears in the list with its
+      engine. Saving under a name already used asks before replacing.
+- [ ] Tap a strip patch: it loads onto the chosen strip (choose with the numbers at the top) — the same sound,
+      macros, effects, envelope, LFOs and modulation; the strip's MIDI channel and mute stay as they were.
+- [ ] A patch saved from one strip loads onto another strip and sounds the same.
+- [ ] SAVE SETUP, change things, load the setup (it asks first): all eight strips, the master effects, volume and
+      EQ come back.
+- [ ] RENAME and DELETE (asks first) work; the lists stay in alphabetical order.
+- [ ] Patches are still there after closing and reopening the app.
+
 ### Saving
 - [ ] Set up sounds and settings, leave the app (home button), close it from recent apps, open it again: all as it was.
 
 ### Things to note for later
 - [ ] Anything that feels missing, awkward or too small.
-- [ ] Sounds you would want to keep (a way to save favourite sounds per strip is not built yet).
 
 ## Done
 
@@ -97,3 +106,6 @@ happened (a screenshot helps), and for a crash or build error, copy the red text
 - Page 3: the MIDI CC guide under the channel lights (read from the synth's own CC map).
 - Strips: MUTE (the strip's level and sends to nothing, gliding over a block: no click; kept in the state). In the
   core as TN_P_MUTE, through a LAY_MUTED hook in layers.c that the FM-1 build leaves off.
+- Patches (page 4): strip patches (one strip's sounds and settings, loaded onto any strip, which keeps its channel
+  and mute; tn_strip_patch_save / _load in the core) and setups (the whole state and the EQ), as named files in the
+  app's storage; rename, delete, asks before replacing or loading a setup.

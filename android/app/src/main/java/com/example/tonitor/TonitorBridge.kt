@@ -119,6 +119,11 @@ object TonitorBridge {
     external fun saveState(): ByteArray?
     external fun loadState(data: ByteArray): Boolean
 
+    // One strip as a patch (its sounds and settings, not its MIDI channel or mute). Loading takes tens of
+    // milliseconds: call it off the UI thread.
+    external fun stripPatchSave(strip: Int): ByteArray?
+    external fun stripPatchLoad(strip: Int, data: ByteArray): Boolean
+
     // The kinds an engine offers, in alphabetical order (as the FM-1 steps through them), retired ones left out.
     fun kindsSorted(engine: Int): List<Pair<Int, String>> =
         (0 until kinds(engine))

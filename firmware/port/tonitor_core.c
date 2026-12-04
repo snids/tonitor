@@ -820,12 +820,70 @@ typedef struct {
     tn_strip_t s[NLAYER];
 } tn_state_t;
 
+/* a strip into its record (the control lock held) */
+static void strip_rec(uint32_t l, tn_strip_t *s)
+{
+    uint32_t e;
+    s->engine = ui.engine[l];
+    s->path = ui.path[l];
+    s->chan = tn_ch[l];
+    s->mute = tn_mute[l];
+    s->oct = ui.oct[l];
+    s->level = ui.level[l];
+    s->pan = ui.pan[l];
+    s->flt = ui.flt[l];
+    s->gr = ui.gr[l];
+    s->cr = ui.cr[l];
+    s->dist = ui.dist[l];
+    s->send = ui.send[l];
+    s->dsend = ui.dsend[l];
+    memcpy(s->mac, ui.mac[l], sizeof s->mac);
+    memcpy(s->env, ui.env[l], sizeof s->env);
+    memcpy(s->env_on, ui.env_on[l], sizeof s->env_on);
+    s->mod = lay_mod[l];
+    for (e = 0; e < NENG; e++)
+        sound_rec(l, e, &s->snd[e].seed, &s->snd[e].word, &s->snd[e].kind);
+}
+
+/* a record onto strip l (the control lock held; its notes already off). routing: its MIDI channel and mute too (a
+ * whole state); else the strip keeps its own (a patch of one strip) */
+static void strip_put(uint32_t l, const tn_strip_t *s, const ses_head_t *h, int routing)
+{
+    uint32_t e;
+    for (e = 0; e < NENG; e++)
+        sound_from_seed(l, e, s->snd[e].seed, ses_c2_path(h, s->snd[e].word), ses_c2_gen(h, s->snd[e].word),
+                        ses_c2_level(h, s->snd[e].word), (int32_t)s->snd[e].kind);
+    ui.engine[l] = s->engine < NENG ? s->engine : 0;
+    ui.path[l] = s->path < PATH_N ? s->path : PATH_OPEN;
+    if (routing) {
+        tn_ch[l] = s->chan <= 16u ? s->chan : 0;
+        tn_mute[l] = s->mute ? 1u : 0u;
+    }
+    ui.oct[l] = (int8_t)clampi(s->oct, -3, 3);
+    ui.level[l] = (int8_t)clampi(s->level, 0, LEVEL_MAX);
+    ui.pan[l] = (int8_t)clampi(s->pan, -PAN_MAX, PAN_MAX);
+    ui.flt[l] = (int8_t)clampi(s->flt, -FLT_MAX, FLT_MAX);
+    ui.gr[l] = (int8_t)clampi(s->gr, -FLT_MAX, FLT_MAX);
+    ui.cr[l] = (int8_t)clampi(s->cr, -FLT_MAX, FLT_MAX);
+    ui.dist[l] = (int8_t)clampi(s->dist, 0, 100);
+    ui.send[l] = (int8_t)clampi(s->send, 0, 100);
+    ui.dsend[l] = (int8_t)clampi(s->dsend, 0, 100);
+    memcpy(ui.mac[l], s->mac, sizeof s->mac);
+    memcpy(ui.env[l], s->env, sizeof s->env);
+    memcpy(ui.env_on[l], s->env_on, sizeof s->env_on);
+    lay_mod[l] = s->mod;
+    snd_ready(l, ui.engine[l]);
+    ev_post(EV_ENGINE, l, 0, ui.engine[l]);
+    mac_apply(l);
+    level_pan_apply(l);
+}
+
 size_t tn_state_size(void) { return sizeof(tn_state_t); }
 
 size_t tn_state_save(uint8_t *buf, size_t cap)
 {
     tn_state_t *st;
-    uint32_t l, e;
+    uint32_t l;
     if (!inited || !buf || cap < sizeof *st)
         return 0;
     st = calloc(1, sizeof *st);
@@ -840,28 +898,8 @@ size_t tn_state_save(uint8_t *buf, size_t cap)
     memcpy(st->rvp, ui.rvp, 4);
     memcpy(st->dlp, ui.dlp, 4);
     memcpy(st->pf, pf.set, 4);
-    for (l = 0; l < NLAYER; l++) {
-        tn_strip_t *s = &st->s[l];
-        s->engine = ui.engine[l];
-        s->path = ui.path[l];
-        s->chan = tn_ch[l];
-        s->mute = tn_mute[l];
-        s->oct = ui.oct[l];
-        s->level = ui.level[l];
-        s->pan = ui.pan[l];
-        s->flt = ui.flt[l];
-        s->gr = ui.gr[l];
-        s->cr = ui.cr[l];
-        s->dist = ui.dist[l];
-        s->send = ui.send[l];
-        s->dsend = ui.dsend[l];
-        memcpy(s->mac, ui.mac[l], sizeof s->mac);
-        memcpy(s->env, ui.env[l], sizeof s->env);
-        memcpy(s->env_on, ui.env_on[l], sizeof s->env_on);
-        s->mod = lay_mod[l];
-        for (e = 0; e < NENG; e++)
-            sound_rec(l, e, &s->snd[e].seed, &s->snd[e].word, &s->snd[e].kind);
-    }
+    for (l = 0; l < NLAYER; l++)
+        strip_rec(l, &st->s[l]);
     UNLOCK();
     memcpy(buf, st, sizeof *st);
     free(st);
@@ -872,7 +910,7 @@ int tn_state_load(const uint8_t *buf, size_t len)
 {
     tn_state_t *st;
     ses_head_t h;
-    uint32_t l, e;
+    uint32_t l;
     if (!inited || !buf || len < sizeof *st)
         return 0;
     st = malloc(sizeof *st);
@@ -888,33 +926,8 @@ int tn_state_load(const uint8_t *buf, size_t len)
     LOCK();
     for (l = 0; l < NLAYER; l++)
         strip_notes_off(l);
-    for (l = 0; l < NLAYER; l++) {
-        const tn_strip_t *s = &st->s[l];
-        for (e = 0; e < NENG; e++)
-            sound_from_seed(l, e, s->snd[e].seed, ses_c2_path(&h, s->snd[e].word), ses_c2_gen(&h, s->snd[e].word),
-                            ses_c2_level(&h, s->snd[e].word), (int32_t)s->snd[e].kind);
-        ui.engine[l] = s->engine < NENG ? s->engine : 0;
-        ui.path[l] = s->path < PATH_N ? s->path : PATH_OPEN;
-        tn_ch[l] = s->chan <= 16u ? s->chan : 0;
-        tn_mute[l] = s->mute ? 1u : 0u;
-        ui.oct[l] = (int8_t)clampi(s->oct, -3, 3);
-        ui.level[l] = (int8_t)clampi(s->level, 0, LEVEL_MAX);
-        ui.pan[l] = (int8_t)clampi(s->pan, -PAN_MAX, PAN_MAX);
-        ui.flt[l] = (int8_t)clampi(s->flt, -FLT_MAX, FLT_MAX);
-        ui.gr[l] = (int8_t)clampi(s->gr, -FLT_MAX, FLT_MAX);
-        ui.cr[l] = (int8_t)clampi(s->cr, -FLT_MAX, FLT_MAX);
-        ui.dist[l] = (int8_t)clampi(s->dist, 0, 100);
-        ui.send[l] = (int8_t)clampi(s->send, 0, 100);
-        ui.dsend[l] = (int8_t)clampi(s->dsend, 0, 100);
-        memcpy(ui.mac[l], s->mac, sizeof s->mac);
-        memcpy(ui.env[l], s->env, sizeof s->env);
-        memcpy(ui.env_on[l], s->env_on, sizeof s->env_on);
-        lay_mod[l] = s->mod;
-        snd_ready(l, ui.engine[l]);
-        ev_post(EV_ENGINE, l, 0, ui.engine[l]);
-        mac_apply(l);
-        level_pan_apply(l);
-    }
+    for (l = 0; l < NLAYER; l++)
+        strip_put(l, &st->s[l], &h, 1);
     mod_check();
     memcpy(ui.rvp, st->rvp, 4);
     memcpy(ui.dlp, st->dlp, 4);
@@ -929,5 +942,51 @@ int tn_state_load(const uint8_t *buf, size_t len)
     mchg++;
     UNLOCK();
     free(st);
+    return 1;
+}
+
+/* ---- one strip as a patch ---- */
+#define TN_PATCH_MAGIC 0x31505354u   /* "TSP1" */
+typedef struct {
+    uint32_t magic, size;
+    uint8_t engines, pad[3];
+    tn_strip_t s;
+} tn_patch_t;
+
+size_t tn_strip_patch_size(void) { return sizeof(tn_patch_t); }
+
+size_t tn_strip_patch_save(uint32_t l, uint8_t *buf, size_t cap)
+{
+    tn_patch_t pt;
+    if (!strip_ok(l) || !buf || cap < sizeof pt)
+        return 0;
+    memset(&pt, 0, sizeof pt);
+    pt.magic = TN_PATCH_MAGIC;
+    pt.size = sizeof pt;
+    pt.engines = NENG;
+    LOCK();
+    strip_rec(l, &pt.s);
+    UNLOCK();
+    memcpy(buf, &pt, sizeof pt);
+    return sizeof pt;
+}
+
+int tn_strip_patch_load(uint32_t l, const uint8_t *buf, size_t len)
+{
+    tn_patch_t pt;
+    ses_head_t h;
+    if (!strip_ok(l) || !buf || len < sizeof pt)
+        return 0;
+    memcpy(&pt, buf, sizeof pt);
+    if (pt.magic != TN_PATCH_MAGIC || pt.size != sizeof pt || pt.engines != NENG)
+        return 0;
+    memset(&h, 0, sizeof h);
+    h.format = SES_FORMAT;
+    LOCK();
+    strip_notes_off(l);
+    strip_put(l, &pt.s, &h, 0);
+    mod_check();
+    chg[l]++;
+    UNLOCK();
     return 1;
 }
