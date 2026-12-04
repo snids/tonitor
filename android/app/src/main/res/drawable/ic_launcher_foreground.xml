@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The launcher icon: eight faders in the strips' colours, filled from the middle, in a ring. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path android:pathData="M23.38,54 a30.62,30.62 0 1 0 61.25,0 a30.62,30.62 0 1 0 -61.25,0" android:strokeColor="#FFF2F2F2" android:strokeWidth="3.4" android:fillColor="#00000000" />
+    <path android:pathData="M31,53.5 h46 v1 h-46 z" android:fillColor="#FF3A3A3A" />
+    <path android:pathData="M34.75,46.50 h0.00 a1.75,1.75 0 0 1 1.75,1.75 v11.50 a1.75,1.75 0 0 1 -1.75,1.75 h-0.00 a1.75,1.75 0 0 1 -1.75,-1.75 v-11.50 a1.75,1.75 0 0 1 1.75,-1.75 z" android:fillColor="#FFFFD600" />
+    <path android:pathData="M40.25,40.25 h0.00 a1.75,1.75 0 0 1 1.75,1.75 v24.00 a1.75,1.75 0 0 1 -1.75,1.75 h-0.00 a1.75,1.75 0 0 1 -1.75,-1.75 v-24.00 a1.75,1.75 0 0 1 1.75,-1.75 z" android:fillColor="#FF00D6FF" />
+    <path android:pathData="M45.75,35.25 h0.00 a1.75,1.75 0 0 1 1.75,1.75 v34.00 a1.75,1.75 0 0 1 -1.75,1.75 h-0.00 a1.75,1.75 0 0 1 -1.75,-1.75 v-34.00 a1.75,1.75 0 0 1 1.75,-1.75 z" android:fillColor="#FFFF5CD2" />
+    <path android:pathData="M51.25,31.50 h0.00 a1.75,1.75 0 0 1 1.75,1.75 v41.50 a1.75,1.75 0 0 1 -1.75,1.75 h-0.00 a1.75,1.75 0 0 1 -1.75,-1.75 v-41.50 a1.75,1.75 0 0 1 1.75,-1.75 z" android:fillColor="#FF60FF60" />
+    <path android:pathData="M56.75,37.75 h0.00 a1.75,1.75 0 0 1 1.75,1.75 v29.00 a1.75,1.75 0 0 1 -1.75,1.75 h-0.00 a1.75,1.75 0 0 1 -1.75,-1.75 v-29.00 a1.75,1.75 0 0 1 1.75,-1.75 z" android:fillColor="#FFFF8C00" />
+    <path android:pathData="M62.25,32.75 h0.00 a1.75,1.75 0 0 1 1.75,1.75 v39.00 a1.75,1.75 0 0 1 -1.75,1.75 h-0.00 a1.75,1.75 0 0 1 -1.75,-1.75 v-39.00 a1.75,1.75 0 0 1 1.75,-1.75 z" android:fillColor="#FFBEA0FF" />
+    <path android:pathData="M67.75,41.50 h0.00 a1.75,1.75 0 0 1 1.75,1.75 v21.50 a1.75,1.75 0 0 1 -1.75,1.75 h-0.00 a1.75,1.75 0 0 1 -1.75,-1.75 v-21.50 a1.75,1.75 0 0 1 1.75,-1.75 z" android:fillColor="#FFFF6060" />
+    <path android:pathData="M73.25,47.75 h0.00 a1.75,1.75 0 0 1 1.75,1.75 v9.00 a1.75,1.75 0 0 1 -1.75,1.75 h-0.00 a1.75,1.75 0 0 1 -1.75,-1.75 v-9.00 a1.75,1.75 0 0 1 1.75,-1.75 z" android:fillColor="#FFB0E0B0" />
+</vector>

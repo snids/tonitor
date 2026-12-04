@@ -85,3 +85,5 @@ happened (a screenshot helps), and for a crash or build error, copy the red text
   throughout so more of each name fits; every strip outlined (dim; the chosen one bright).
 - Page 3, EQ · MONITOR: the load, ports and MIDI monitor moved off the top bar; an eight-band master EQ at the end
   of the chain (as in Mutables: 60 Hz .. 8 kHz, ±12 dB, Q 1.2), kept in the app's preferences.
+- A launcher icon of its own: eight faders in the strips' colours, filled from the middle, in a white ring (an
+  adaptive icon, with a one-colour version for themed icons).
