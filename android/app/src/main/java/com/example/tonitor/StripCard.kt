@@ -184,7 +184,7 @@ class StripCard(context: Context, val strip: Int, private val onSelect: (Int) ->
     // A fader bound to parameter p: its range, its label, what moving it does.
     private fun setupFader(f: ParamFader, p: Int) {
         val name = Params.stripName[p]
-        f.setup(name, Params.abbreviate(name), Params.min(p), Params.max(p), Params.def(p), Params.bipolar(p))
+        f.setup(name, Params.short3(name), Params.min(p), Params.max(p), Params.def(p), Params.bipolar(p))
         f.formatter = { v -> Params.format(p, v) }
         f.onChange = { v -> Engine.post { TonitorBridge.set(strip, p, v) } }
         f.onReadout = { t -> readout.text = t ?: idleText() }
@@ -230,7 +230,7 @@ class StripCard(context: Context, val strip: Int, private val onSelect: (Int) ->
         macros.forEachIndexed { j, f ->
             val name = m.macroNames[j].ifEmpty { "MACRO ${j + 1}" }
             f.name = name
-            f.label.text = Params.abbreviate(name)
+            f.label.text = Params.short3(name)
             f.show(m.value(TonitorBridge.P_MACRO1 + j))
         }
         fx.forEach { f -> f.show(m.value(f.tag as Int)) }

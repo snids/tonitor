@@ -42,6 +42,16 @@ object Params {
         "ATTACK" to "A", "DECAY" to "D", "SUSTAIN" to "S", "RELEASE" to "R"
     )
 
+    // Three letters at most, for the narrow faders on the strips: the fixed ones, else the name's first three letters.
+    private val SHORT3 = mapOf(
+        "FILTER" to "FLT", "GRAINS" to "GRN", "CRUSH" to "CRS", "DRIVE" to "DRV", "REVERB" to "REV", "DELAY" to "DLY",
+        "LEVEL" to "LVL", "PAN" to "PAN", "RANDOMNESS" to "RND", "GATE RATE" to "GRT", "MOD DEPTH" to "MOD"
+    )
+
+    fun short3(name: String): String = SHORT3[name]
+        ?: if (name.startsWith("MACRO ")) "M" + name.removePrefix("MACRO ").take(2)   // (before the names are read)
+        else name.filter { it != ' ' }.take(3)
+
     fun abbreviate(name: String): String {
         SHORT[name]?.let { return it }
         if (name.length <= 5) return name

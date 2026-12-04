@@ -112,3 +112,5 @@ happened (a screenshot helps), and for a crash or build error, copy the red text
 - Patches (page 4): strip patches (one strip's sounds and settings, loaded onto any strip, which keeps its channel
   and mute; tn_strip_patch_save / _load in the core) and setups (the whole state and the EQ), as named files in the
   app's storage; rename, delete, asks before replacing or loading a setup.
+- Strip fader labels: three letters at most (Params.short3: FLT GRN CRS DRV REV DLY LVL PAN, the macros' first three
+  letters, a few fixed: RND, GRT, MOD).
