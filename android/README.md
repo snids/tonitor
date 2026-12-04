@@ -8,7 +8,7 @@ start, each listening on its own MIDI channel (strip 1 on channel 1 .. strip 8 o
 
 **Page 1, STRIPS:** the eight strips. Each has its MIDI channel (CH), octave (− / +) and path (○ OPEN, ≈ AMBIENT,
 ✱ EXPERIMENTAL: what new sounds lean towards); its engine and kind, and **NEW** (another sound of the same kind; choosing
-a kind draws a new sound of it, as on the FM-1); then eight faders: the engine's four macros, two effects (**FX**
+a kind draws a new sound of it, as on the FM-1; NEW is in the strip's colour); then eight faders: the engine's four macros, two effects (**FX**
 switches between filter / grains, crush / drive and the reverb / delay sends), level and pan. Centred faders fill
 from the middle; double-tap a fader to reset it. The line above the faders names the fader under your finger and its
 value. Tap a strip's number to choose it for page 2 and PERF.
@@ -20,7 +20,7 @@ master delay and reverb, and PERF FX (hold: the effects jump to random values; M
 move).
 
 **Page 3, EQ · MONITOR:** the monitor (audio rate, load and peak, the MIDI ports, the last MIDI message, a light per
-MIDI channel) and the master EQ: eight bands (60 Hz .. 8 kHz, ±12 dB) on everything, at the very end of the chain.
+MIDI channel, and the CCs a strip answers to) and the master EQ: eight bands (60 Hz .. 8 kHz, ±12 dB) on everything, at the very end of the chain.
 Double-tap a band or press FLAT to flatten it. The EQ is kept in the app's preferences.
 
 **Top bar:** the pages, **PERF** (held), the volume, ALL OFF.
@@ -98,7 +98,8 @@ happened (a screenshot helps), and for a crash or build error, copy the red text
 - [ ] Each macro fader is named for the engine (they change with the engine); touching one shows its full name and
       value above the faders.
 - [ ] Macros change the sound; double-tap returns a fader to its middle (the sound as drawn).
-- [ ] FX cycles filter / grains → crush / drive → reverb / delay; each fader works.
+- [ ] NEW (in the strip's colour, two rows tall) draws another sound of the same kind; easy to hit.
+- [ ] FX (at the left, under the engine) cycles filter / grains → crush / drive → reverb / delay; each fader works.
 - [ ] Level (double-tap: 0 dB) and pan.
 - [ ] Path (○ OPEN, ≈ AMBIENT, ✱ EXPERIMENTAL; the menu names them): new sounds lean that way.
 - [ ] Faders are comfortable to hit; labels are readable.
@@ -119,6 +120,7 @@ happened (a screenshot helps), and for a crash or build error, copy the red text
 ### Page 3 (EQ · MONITOR)
 - [ ] The monitor shows the audio rate, load and peak, the MIDI ports, the last MIDI message, and each MIDI
       channel lights while notes arrive on it.
+- [ ] The MIDI CC guide under the channel lights fits and matches what the CCs do.
 - [ ] EQ: each band boosts / cuts around its frequency (60 Hz .. 8 kHz, ±12 dB) on everything, effects included;
       double-tap a band or FLAT returns it to flat.
 - [ ] The EQ is as it was after closing and opening the app.

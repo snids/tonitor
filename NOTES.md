@@ -7,6 +7,7 @@ to Done. The testing checklist is also in `android/README.md`.
 
 ## Ideas
 
+- A fourth page: the manual, inside the app (not now).
 - Save favourite sounds per strip (a sound is its engine, kind and seed: small to keep).
 - Pitch bend (the firmware has none).
 - Set the voice count from the tablet's measured load.
@@ -42,7 +43,8 @@ happened (a screenshot helps), and for a crash or build error, copy the red text
 - [ ] Each macro fader is named for the engine (they change with the engine); touching one shows its full name and
       value above the faders.
 - [ ] Macros change the sound; double-tap returns a fader to its middle (the sound as drawn).
-- [ ] FX cycles filter / grains → crush / drive → reverb / delay; each fader works.
+- [ ] NEW (in the strip's colour, two rows tall) draws another sound of the same kind; easy to hit.
+- [ ] FX (at the left, under the engine) cycles filter / grains → crush / drive → reverb / delay; each fader works.
 - [ ] Level (double-tap: 0 dB) and pan.
 - [ ] Path (○ OPEN, ≈ AMBIENT, ✱ EXPERIMENTAL; the menu names them): new sounds lean that way.
 - [ ] Faders are comfortable to hit; labels are readable.
@@ -63,6 +65,7 @@ happened (a screenshot helps), and for a crash or build error, copy the red text
 ### Page 3 (EQ · MONITOR)
 - [ ] The monitor shows the audio rate, load and peak, the MIDI ports, the last MIDI message, and each MIDI
       channel lights while notes arrive on it.
+- [ ] The MIDI CC guide under the channel lights fits and matches what the CCs do.
 - [ ] EQ: each band boosts / cuts around its frequency (60 Hz .. 8 kHz, ±12 dB) on everything, effects included;
       double-tap a band or FLAT returns it to flat.
 - [ ] The EQ is as it was after closing and opening the app.
@@ -87,3 +90,6 @@ happened (a screenshot helps), and for a crash or build error, copy the red text
   of the chain (as in Mutables: 60 Hz .. 8 kHz, ±12 dB, Q 1.2), kept in the app's preferences.
 - A launcher icon of its own: eight faders in the strips' colours, filled from the middle, in a white ring (an
   adaptive icon, with a one-colour version for themed icons).
+- Strips: the "macros: CC 16–19" line taken off (the CCs are on page 3 now); the FX button at the left; NEW two rows
+  tall, in the strip's colour.
+- Page 3: the MIDI CC guide under the channel lights (read from the synth's own CC map).
