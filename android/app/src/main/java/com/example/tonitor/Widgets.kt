@@ -6,6 +6,7 @@ import android.content.Context
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.text.TextUtils
 import android.view.Gravity
 import android.view.View
 import android.widget.LinearLayout
@@ -27,6 +28,10 @@ val STRIP_COLOURS = intArrayOf(
     0xFFFF8C00.toInt(), 0xFFBEA0FF.toInt(), 0xFFFF6060.toInt(), 0xFFB0E0B0.toInt()
 )
 
+// Condensed type everywhere: more of each name fits in the narrow strips.
+val FONT: Typeface = Typeface.create("sans-serif-condensed", Typeface.NORMAL)
+val FONT_BOLD: Typeface = Typeface.create("sans-serif-condensed", Typeface.BOLD)
+
 fun Context.dp(v: Int): Int = (v * resources.displayMetrics.density).roundToInt()
 
 fun Context.text(s: String, sizeSp: Float = 13f, colour: Int = Color.LTGRAY, bold: Boolean = false): TextView =
@@ -34,7 +39,7 @@ fun Context.text(s: String, sizeSp: Float = 13f, colour: Int = Color.LTGRAY, bol
         text = s
         textSize = sizeSp
         setTextColor(colour)
-        if (bold) typeface = Typeface.DEFAULT_BOLD
+        typeface = if (bold) FONT_BOLD else FONT
         maxLines = 1
     }
 
@@ -55,10 +60,15 @@ class ChoiceButton(context: Context, sizeSp: Float = 15f) : TextView(context) {
         private set
     var onChoose: ((Int) -> Unit)? = null
 
+    // The ▾ after the value (left off where room is short).
+    var arrow = true
+
     init {
         textSize = sizeSp
+        typeface = FONT
         setTextColor(Color.WHITE)
-        maxLines = 1
+        isSingleLine = true
+        ellipsize = TextUtils.TruncateAt.END
         gravity = Gravity.CENTER_VERTICAL
         val p = context.dp(8)
         setPadding(p, context.dp(4), p, context.dp(4))
@@ -77,7 +87,8 @@ class ChoiceButton(context: Context, sizeSp: Float = 15f) : TextView(context) {
 
     fun show(i: Int) {
         index = i
-        text = (labels?.getOrNull(i) ?: choices.getOrNull(i) ?: "—") + "  ▾"
+        val t = labels?.getOrNull(i) ?: choices.getOrNull(i) ?: "—"
+        text = if (arrow) "$t  ▾" else t
     }
 }
 
@@ -94,7 +105,7 @@ class ToggleButton(context: Context, label: String, private val onColour: Int) :
         text = label
         textSize = 13f
         gravity = Gravity.CENTER
-        typeface = Typeface.DEFAULT_BOLD
+        typeface = FONT_BOLD
         setPadding(context.dp(10), context.dp(6), context.dp(10), context.dp(6))
         on = false
     }
@@ -105,7 +116,8 @@ fun Context.button(label: String, sizeSp: Float = 14f, onClick: () -> Unit): Tex
         text = label
         textSize = sizeSp
         gravity = Gravity.CENTER
-        typeface = Typeface.DEFAULT_BOLD
+        typeface = FONT_BOLD
+        maxLines = 1
         setTextColor(Color.WHITE)
         setPadding(dp(10), dp(6), dp(10), dp(6))
         background = rounded(CONTROL, dp(4).toFloat())
@@ -138,6 +150,7 @@ class ParamFader(context: Context, vertical: Boolean, colour: Int) : LinearLayou
         fader.stripDp = if (vertical) 18 else 14
         fader.accentColor = colour
         label.textSize = 11f
+        label.typeface = FONT
         label.setTextColor(TEXT_DIM)
         label.maxLines = 1
         label.gravity = Gravity.CENTER

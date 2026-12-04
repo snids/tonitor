@@ -9,6 +9,9 @@ import android.view.Gravity
 import android.widget.LinearLayout
 import android.widget.TextView
 
+// The path's symbols: OPEN, AMBIENT, EXPERIMENTAL.
+val PATH_SYMBOLS = listOf("○", "≈", "✱")
+
 class StripCard(context: Context, val strip: Int, private val onSelect: (Int) -> Unit) : LinearLayout(context) {
 
     private val colour = STRIP_COLOURS[strip]
@@ -17,19 +20,29 @@ class StripCard(context: Context, val strip: Int, private val onSelect: (Int) ->
     private val number = context.text("${strip + 1}", 22f, colour, bold = true)
     private val channel = ChoiceButton(context, 14f).apply {
         choices = listOf("MIDI OFF") + (1..16).map { "MIDI $it" }
+        labels = listOf("CH –") + (1..16).map { "CH $it" }     // short on the strip, full in the menu
+        arrow = false
+        setPadding(context.dp(7), context.dp(4), context.dp(7), context.dp(4))
         onChoose = { i -> set(TonitorBridge.P_CHANNEL, i) }
     }
     private val octave = context.text("OCT 0", 14f, Color.WHITE).apply { gravity = Gravity.CENTER }
-    private val path = ChoiceButton(context, 13f).apply {
-        choices = Params.choices(TonitorBridge.P_PATH)
-        labels = listOf("OPEN", "AMB", "EXP")   // (the full names in its menu)
+
+    // The path as a symbol: ○ open, ≈ ambient, ✱ experimental (the names in its menu).
+    private val path = ChoiceButton(context, 18f).apply {
+        choices = Params.choices(TonitorBridge.P_PATH).mapIndexed { i, n -> "${PATH_SYMBOLS.getOrElse(i) { "?" }}   $n" }
+        labels = PATH_SYMBOLS
+        arrow = false
+        gravity = Gravity.CENTER
+        setPadding(0, context.dp(2), 0, context.dp(2))
+        setTextColor(colour)
         onChoose = { i -> set(TonitorBridge.P_PATH, i) }
     }
     private val engine = ChoiceButton(context, 16f).apply {
         choices = TonitorBridge.ENGINE_NAMES.toList()
+        arrow = false
         onChoose = { e -> Engine.post { TonitorBridge.setEngine(strip, e) } }
     }
-    private val kind = ChoiceButton(context, 16f)
+    private val kind = ChoiceButton(context, 16f).apply { arrow = false }
     private val readout = context.text("", 12f, Color.WHITE)
     private val meter = Fader(context).apply {
         isEnabled = false
@@ -53,10 +66,12 @@ class StripCard(context: Context, val strip: Int, private val onSelect: (Int) ->
     private var fxPage = 0
     private val fxButton = context.button("FILT · GRAN  ▸", 12f) { nextFxPage() }
 
+    // Every strip has an outline (so all are drawn the same size); the chosen one's is bright.
     var selectedStrip = false
         set(v) {
             field = v
-            background = rounded(PANEL, context.dp(6).toFloat(), colour, if (v) context.dp(2) else 0)
+            val edge = if (v) colour else (colour and 0x00FFFFFF) or 0x33000000
+            background = rounded(PANEL, context.dp(6).toFloat(), edge, context.dp(2))
         }
 
     init {
@@ -69,16 +84,18 @@ class StripCard(context: Context, val strip: Int, private val onSelect: (Int) ->
             orientation = HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
-        number.setPadding(context.dp(2), 0, context.dp(10), 0)
+        number.setPadding(context.dp(2), 0, context.dp(6), 0)
         number.setOnClickListener { onSelect(strip) }
         header.addView(number)
         header.addView(channel)
         header.addView(spacer(), LayoutParams(0, 1, 1f))
-        header.addView(context.button("−", 14f) { set(TonitorBridge.P_OCTAVE, octaveValue() - 1) })
-        header.addView(octave, LayoutParams(context.dp(52), LayoutParams.WRAP_CONTENT))
-        header.addView(context.button("+", 14f) { set(TonitorBridge.P_OCTAVE, octaveValue() + 1) })
-        header.addView(spacer(), LayoutParams(context.dp(6), 1))
-        header.addView(path)
+        header.addView(stepButton("−") { set(TonitorBridge.P_OCTAVE, octaveValue() - 1) })
+        header.addView(octave, LayoutParams(context.dp(46), LayoutParams.WRAP_CONTENT).apply {
+            marginStart = context.dp(3)
+            marginEnd = context.dp(3)
+        })
+        header.addView(stepButton("+") { set(TonitorBridge.P_OCTAVE, octaveValue() + 1) })
+        header.addView(path, LayoutParams(context.dp(36), LayoutParams.MATCH_PARENT).apply { marginStart = context.dp(8) })
         addView(header)
 
         // The sound: engine, kind, NEW (another sound of the same kind).
@@ -87,8 +104,8 @@ class StripCard(context: Context, val strip: Int, private val onSelect: (Int) ->
             gravity = Gravity.CENTER_VERTICAL
             setPadding(0, context.dp(6), 0, context.dp(4))
         }
-        sound.addView(engine, LayoutParams(context.dp(118), LayoutParams.WRAP_CONTENT))
-        sound.addView(kind, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = context.dp(6) })
+        sound.addView(engine, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
+        sound.addView(kind, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1.15f).apply { marginStart = context.dp(6) })
         sound.addView(context.button("NEW", 14f) {
             val k = model?.kind ?: -1
             Engine.post { TonitorBridge.newSound(strip, k) }
@@ -115,9 +132,9 @@ class StripCard(context: Context, val strip: Int, private val onSelect: (Int) ->
             setupFader(f, TonitorBridge.P_MACRO1 + j)
             row.addView(f, faderParams())
         }
-        row.addView(spacer(), LayoutParams(context.dp(10), 1))
+        row.addView(spacer(), LayoutParams(context.dp(6), 1))
         fx.forEach { row.addView(it, faderParams()) }
-        row.addView(spacer(), LayoutParams(context.dp(10), 1))
+        row.addView(spacer(), LayoutParams(context.dp(6), 1))
         setupFader(level, TonitorBridge.P_LEVEL)
         setupFader(pan, TonitorBridge.P_PAN)
         row.addView(level, faderParams())
@@ -127,6 +144,11 @@ class StripCard(context: Context, val strip: Int, private val onSelect: (Int) ->
     }
 
     private fun spacer() = TextView(context)
+
+    // The octave − and +: narrower than the other buttons, so the header keeps a gap between its parts.
+    private fun stepButton(label: String, onClick: () -> Unit) = context.button(label, 15f, onClick).apply {
+        setPadding(context.dp(9), context.dp(4), context.dp(9), context.dp(4))
+    }
 
     private fun faderParams() = LayoutParams(0, LayoutParams.MATCH_PARENT, 1f)
 

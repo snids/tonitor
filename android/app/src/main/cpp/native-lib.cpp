@@ -5,6 +5,7 @@
 #include <oboe/Oboe.h>
 
 #include <atomic>
+#include <cmath>
 #include <memory>
 #include <mutex>
 #include <thread>
@@ -19,11 +20,92 @@ extern "C" {
 
 namespace {
 
+// ---- the master EQ: eight peaking bands at the very end of the chain (after the master effects and volume) ----
+// As in Mutables: fixed centres, Q 1.2, -12 .. +12 dB, skipped while every band is flat.
+
+constexpr int kEqBands = 8;
+constexpr float kEqFreqHz[kEqBands] = {60.0f, 125.0f, 250.0f, 500.0f, 1000.0f, 2000.0f, 4000.0f, 8000.0f};
+constexpr float kEqQ = 1.2f;
+constexpr float kPi = 3.14159265358979f;
+
+std::atomic<int> gEqHalfDb[kEqBands];       // each band's gain in half decibels, -24 .. 24 (written by the screen)
+std::atomic<uint32_t> gEqVersion{1};        // moves when a gain changes
+
+struct Biquad {
+    float b0 = 1.0f, b1 = 0.0f, b2 = 0.0f, a1 = 0.0f, a2 = 0.0f;
+    float z1 = 0.0f, z2 = 0.0f;
+
+    // A peaking band (the audio EQ cookbook): centre, gain in dB, width.
+    void setPeaking(float freqHz, float gainDb, float q, float rate) {
+        const float A = std::pow(10.0f, gainDb / 40.0f);
+        const float w0 = 2.0f * kPi * freqHz / rate;
+        const float alpha = std::sin(w0) / (2.0f * q);
+        const float c = std::cos(w0);
+        const float a0 = 1.0f + alpha / A;
+        b0 = (1.0f + alpha * A) / a0;
+        b1 = (-2.0f * c) / a0;
+        b2 = (1.0f - alpha * A) / a0;
+        a1 = (-2.0f * c) / a0;
+        a2 = (1.0f - alpha / A) / a0;
+    }
+
+    float process(float x) {
+        const float y = b0 * x + z1;
+        z1 = b1 * x - a1 * y + z2;
+        z2 = b2 * x - a2 * y;
+        return y;
+    }
+};
+
+// Only the audio thread touches these.
+Biquad gEq[2][kEqBands];
+uint32_t gEqSeen = 0;
+bool gEqActive = false;
+
+// Interleaved stereo, in place.
+void processEq(float *io, int32_t frames) {
+    const uint32_t v = gEqVersion.load(std::memory_order_acquire);
+    if (v != gEqSeen) {
+        gEqSeen = v;
+        bool any = false;
+        for (int b = 0; b < kEqBands; ++b) {
+            const int h = gEqHalfDb[b].load(std::memory_order_relaxed);
+            any = any || h != 0;
+            for (auto &ch : gEq) {
+                ch[b].setPeaking(kEqFreqHz[b], 0.5f * static_cast<float>(h), kEqQ, static_cast<float>(TN_RATE));
+            }
+        }
+        if (any && !gEqActive) {
+            // Coming back from flat: start the filters clean rather than from what they held before.
+            for (auto &ch : gEq) {
+                for (auto &f : ch) {
+                    f.z1 = f.z2 = 0.0f;
+                }
+            }
+        }
+        gEqActive = any;
+    }
+    if (!gEqActive) {
+        return;
+    }
+    for (int32_t i = 0; i < frames; ++i) {
+        float l = io[2 * i];
+        float r = io[2 * i + 1];
+        for (int b = 0; b < kEqBands; ++b) {
+            l = gEq[0][b].process(l);
+            r = gEq[1][b].process(r);
+        }
+        io[2 * i] = l;
+        io[2 * i + 1] = r;
+    }
+}
+
 class Callback : public oboe::AudioStreamDataCallback, public oboe::AudioStreamErrorCallback {
 public:
     oboe::DataCallbackResult onAudioReady(oboe::AudioStream *, void *audioData, int32_t numFrames) override {
         // The stream runs at TN_RATE (44.1 kHz, the FM-1's rate); Oboe converts it to the tablet's own rate.
         tn_render(static_cast<float *>(audioData), static_cast<uint32_t>(numFrames));
+        processEq(static_cast<float *>(audioData), numFrames);
         return oboe::DataCallbackResult::Continue;
     }
 
@@ -267,6 +349,18 @@ Java_com_example_tonitor_TonitorBridge_perf(JNIEnv *, jobject, jint strip, jbool
 extern "C" JNIEXPORT void JNICALL
 Java_com_example_tonitor_TonitorBridge_tick(JNIEnv *, jobject) {
     tn_tick();
+}
+
+// ---- the master EQ ----
+
+extern "C" JNIEXPORT void JNICALL
+Java_com_example_tonitor_TonitorBridge_setEq(JNIEnv *, jobject, jint band, jint halfDb) {
+    if (band < 0 || band >= kEqBands) {
+        return;
+    }
+    const int h = halfDb < -24 ? -24 : (halfDb > 24 ? 24 : halfDb);
+    gEqHalfDb[band].store(h, std::memory_order_relaxed);
+    gEqVersion.fetch_add(1, std::memory_order_release);
 }
 
 // ---- what to show ----

@@ -103,6 +103,11 @@ object TonitorBridge {
     external fun perf(strip: Int, down: Boolean)
     external fun tick()
 
+    // The master EQ at the end of the chain: band 0-7 (60 Hz .. 8 kHz), gain in half decibels -24 .. 24 (0 flat).
+    const val EQ_BANDS = 8
+    val EQ_BAND_NAMES = arrayOf("60", "125", "250", "500", "1k", "2k", "4k", "8k")
+    external fun setEq(band: Int, halfDb: Int)
+
     // What to show. meter: 0 .. 32767. load: percent of real time.
     external fun meter(strip: Int): Int
     external fun load(): Int

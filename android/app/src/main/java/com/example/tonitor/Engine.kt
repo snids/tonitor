@@ -51,6 +51,7 @@ object Engine {
             return
         }
         val dir = context.applicationContext.filesDir
+        Eq.load(context)
         post {
             TonitorBridge.start()
             if (!loaded) {
@@ -89,5 +90,25 @@ object Engine {
             tmp.writeBytes(data)
             tmp.renameTo(File(dir, STATE_FILE))
         }
+    }
+}
+
+// The master EQ's gains, kept in the app's preferences (the synth's state file holds only what the FM-1 has).
+object Eq {
+    private const val PREFS = "eq"
+    val gains = IntArray(TonitorBridge.EQ_BANDS)   // half decibels
+
+    fun load(context: Context) {
+        val p = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        for (b in gains.indices) {
+            gains[b] = p.getInt("band$b", 0)
+            TonitorBridge.setEq(b, gains[b])
+        }
+    }
+
+    fun set(context: Context, band: Int, halfDb: Int) {
+        gains[band] = halfDb
+        TonitorBridge.setEq(band, halfDb)
+        context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putInt("band$band", halfDb).apply()
     }
 }

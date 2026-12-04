@@ -6,8 +6,8 @@ start, each listening on its own MIDI channel (strip 1 on channel 1 .. strip 8 o
 
 ## The screen
 
-**Page 1, STRIPS:** the eight strips. Each has its MIDI channel, octave (− / +) and path (OPEN, AMBIENT,
-EXPERIMENTAL: what new sounds lean towards); its engine and kind, and **NEW** (another sound of the same kind; choosing
+**Page 1, STRIPS:** the eight strips. Each has its MIDI channel (CH), octave (− / +) and path (○ OPEN, ≈ AMBIENT,
+✱ EXPERIMENTAL: what new sounds lean towards); its engine and kind, and **NEW** (another sound of the same kind; choosing
 a kind draws a new sound of it, as on the FM-1); then eight faders: the engine's four macros, two effects (**FX**
 switches between filter / grains, crush / drive and the reverb / delay sends), level and pan. Centred faders fill
 from the middle; double-tap a fader to reset it. The line above the faders names the fader under your finger and its
@@ -19,7 +19,11 @@ destination (four routes at most), set its amount below, CLEAR it; RANDOM draws 
 master delay and reverb, and PERF FX (hold: the effects jump to random values; MIX how far; which strips and effects
 move).
 
-**Top bar:** the pages, the load and the last MIDI message, **PERF** (held), the volume, ALL OFF.
+**Page 3, EQ · MONITOR:** the monitor (audio rate, load and peak, the MIDI ports, the last MIDI message, a light per
+MIDI channel) and the master EQ: eight bands (60 Hz .. 8 kHz, ±12 dB) on everything, at the very end of the chain.
+Double-tap a band or press FLAT to flatten it. The EQ is kept in the app's preferences.
+
+**Top bar:** the pages, **PERF** (held), the volume, ALL OFF.
 
 ## MIDI
 
@@ -52,13 +56,13 @@ The first build takes a few minutes: it compiles the firmware's C code for the t
 | `app/src/main/cpp/CMakeLists.txt` | builds `native-lib.cpp` and the firmware's core (`../firmware/port`, straight from the repository) |
 | `app/src/main/cpp/native-lib.cpp` | the audio stream (Oboe) and the calls Kotlin makes into the core |
 | `TonitorBridge.kt` | those calls, as Kotlin sees them |
-| `Engine.kt` | starts and stops the sound, saves the state, runs the slow calls on a thread of their own |
+| `Engine.kt` | starts and stops the sound, saves the state (and the EQ), runs the slow calls on a thread of their own |
 | `MidiSynthService.kt` | the synth as a MIDI device other apps can play |
 | `MidiInputManager.kt`, `MidiParser.kt` | MIDI controllers, and turning MIDI bytes into messages (after Mutables) |
-| `MainActivity.kt` | the screen: the top bar, the two pages, and following the synth |
-| `StripCard.kt`, `DetailPage.kt` | page 1's strips, page 2 |
+| `MainActivity.kt` | the screen: the top bar, the three pages, and following the synth |
+| `StripCard.kt`, `DetailPage.kt`, `OutputPage.kt` | page 1's strips, page 2, page 3 |
 | `Params.kt`, `Widgets.kt`, `Fader.kt` | the parameters' ranges and names; buttons, menus and faders |
-| `MidiMonitor.kt` | the MIDI coming in, for the status line |
+| `MidiMonitor.kt` | the MIDI coming in, for the monitor |
 
 The engines run at 44.1 kHz, the FM-1's rate; Oboe converts that to the tablet's own rate.
 
@@ -74,7 +78,7 @@ happened (a screenshot helps), and for a crash or build error, copy the red text
 - [ ] Every engine sounds on every strip: switch a strip through all eight engines and play each.
 - [ ] Several kinds per engine sound as expected (choosing a kind draws a new sound of it each time; NEW draws
       another of the same kind).
-- [ ] With MidiSeq playing all eight strips: note the **load** and **peak** on the status line, single notes and
+- [ ] With MidiSeq playing all eight strips: note the **load** and **peak** on page 3 (EQ · MONITOR), single notes and
       chords (write the numbers down).
 - [ ] Heavy use (chords on all strips, long releases): any crackles, dropouts, or notes cut short?
 - [ ] PERF held while everything plays: still clean?
@@ -90,13 +94,13 @@ happened (a screenshot helps), and for a crash or build error, copy the red text
 - [ ] Tonitor in the background (MidiSeq on screen): it keeps playing, and the screen is up to date on return.
 
 ### Page 1 (strips)
-- [ ] The header fits on every strip: number, MIDI channel, octave, path.
+- [ ] The header fits on every strip, with a gap between its parts: number, channel (CH), octave − / +, path.
 - [ ] Each macro fader is named for the engine (they change with the engine); touching one shows its full name and
       value above the faders.
 - [ ] Macros change the sound; double-tap returns a fader to its middle (the sound as drawn).
 - [ ] FX cycles filter / grains → crush / drive → reverb / delay; each fader works.
 - [ ] Level (double-tap: 0 dB) and pan.
-- [ ] Path (OPEN / AMB / EXP): new sounds lean that way.
+- [ ] Path (○ OPEN, ≈ AMBIENT, ✱ EXPERIMENTAL; the menu names them): new sounds lean that way.
 - [ ] Faders are comfortable to hit; labels are readable.
 - [ ] Tapping a strip's number outlines it and opens it on page 2.
 
@@ -111,6 +115,13 @@ happened (a screenshot helps), and for a crash or build error, copy the red text
 - [ ] Delay and reverb faders change the master effects.
 - [ ] PERF FX: HOLD (and PERF in the top bar) moves the effects; MIX, ALL STRIPS, STRIP FX, MASTER FX do what they
       say.
+
+### Page 3 (EQ · MONITOR)
+- [ ] The monitor shows the audio rate, load and peak, the MIDI ports, the last MIDI message, and each MIDI
+      channel lights while notes arrive on it.
+- [ ] EQ: each band boosts / cuts around its frequency (60 Hz .. 8 kHz, ±12 dB) on everything, effects included;
+      double-tap a band or FLAT returns it to flat.
+- [ ] The EQ is as it was after closing and opening the app.
 
 ### Saving
 - [ ] Set up sounds and settings, leave the app (home button), close it from recent apps, open it again: all as it was.

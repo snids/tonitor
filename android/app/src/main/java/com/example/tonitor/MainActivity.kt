@@ -1,7 +1,7 @@
 // MainActivity.kt
-// The screen: a top bar (pages, status, PERF FX, volume, all notes off) over page 1 (the eight strips) or page 2 (the
-// chosen strip's envelope, LFOs and modulation, and the master effects). It follows the synth: whatever changes a
-// setting (the screen, a MIDI CC, a new sound) shows within a tenth of a second.
+// The screen: a top bar (pages, PERF FX, volume, all notes off) over page 1 (the eight strips), page 2 (the chosen
+// strip's envelope, LFOs and modulation, and the master effects) or page 3 (the monitor and the master EQ). It follows
+// the synth: whatever changes a setting (the screen, a MIDI CC, a new sound) shows within a tenth of a second.
 package com.example.tonitor
 
 import android.annotation.SuppressLint
@@ -25,12 +25,11 @@ import kotlin.math.log10
 class MainActivity : AppCompatActivity() {
 
     private lateinit var midiInput: MidiInputManager
-    private lateinit var status: TextView
     private lateinit var volume: ParamFader
     private lateinit var pageStrips: LinearLayout
     private lateinit var pageDetail: DetailPage
-    private lateinit var tabStrips: TextView
-    private lateinit var tabDetail: TextView
+    private lateinit var pageOutput: OutputPage
+    private lateinit var tabs: List<TextView>
     private val cards = ArrayList<StripCard>()
     private val handler = Handler(Looper.getMainLooper())
 
@@ -137,8 +136,10 @@ class MainActivity : AppCompatActivity() {
             pageStrips.addView(line, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
         }
         pageDetail = DetailPage(this) { i -> select(i) }
+        pageOutput = OutputPage(this)
         pages.addView(pageStrips)
         pages.addView(pageDetail)
+        pages.addView(pageOutput)
         root.addView(pages, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
         return root
     }
@@ -151,17 +152,13 @@ class MainActivity : AppCompatActivity() {
             setPadding(dp(4), 0, dp(4), dp(4))
         }
         top.addView(text("TONITOR", 20f, Color.WHITE, bold = true).apply { setPadding(0, 0, dp(16), 0) })
-        tabStrips = button("STRIPS", 14f) { showPage(0) }
-        tabDetail = button("MOD · FX", 14f) { showPage(1) }
-        top.addView(tabStrips)
-        top.addView(tabDetail, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
-            marginStart = dp(6)
-        })
-        status = text("", 12f, TEXT_DIM).apply {
-            maxLines = 2
-            setPadding(dp(16), 0, dp(12), 0)
+        tabs = listOf("STRIPS", "MOD · FX", "EQ · MONITOR").mapIndexed { i, name -> button(name, 14f) { showPage(i) } }
+        tabs.forEachIndexed { i, t ->
+            top.addView(t, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                if (i > 0) marginStart = dp(6)
+            })
         }
-        top.addView(status, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        top.addView(TextView(this), LinearLayout.LayoutParams(0, 1, 1f))
 
         // PERF FX, held: on the chosen strip (or all, as set on page 2).
         val perf = button("PERF", 12f) {}.apply {
@@ -202,10 +199,12 @@ class MainActivity : AppCompatActivity() {
     private fun showPage(n: Int) {
         pageStrips.visibility = if (n == 0) View.VISIBLE else View.GONE
         pageDetail.visibility = if (n == 1) View.VISIBLE else View.GONE
-        tabStrips.background = rounded(if (n == 0) Color.WHITE else CONTROL, dp(4).toFloat())
-        tabStrips.setTextColor(if (n == 0) Color.BLACK else Color.WHITE)
-        tabDetail.background = rounded(if (n == 1) Color.WHITE else CONTROL, dp(4).toFloat())
-        tabDetail.setTextColor(if (n == 1) Color.BLACK else Color.WHITE)
+        pageOutput.visibility = if (n == 2) View.VISIBLE else View.GONE
+        if (n == 2) pageOutput.showEq()
+        tabs.forEachIndexed { i, t ->
+            t.background = rounded(if (n == i) Color.WHITE else CONTROL, dp(4).toFloat())
+            t.setTextColor(if (n == i) Color.BLACK else Color.WHITE)
+        }
     }
 
     // The strip page 2 and PERF act on.
@@ -225,10 +224,9 @@ class MainActivity : AppCompatActivity() {
 
     private fun showStatus() {
         val rate = TonitorBridge.deviceRate()
-        val audio = if (TonitorBridge.isRunning()) "${rate / 100 / 10.0} kHz" else "audio off"
-        val load = "load ${TonitorBridge.load()} % (peak ${TonitorBridge.loadPeak()} %)"
-        val midi = midiInput.connected.let { if (it.isEmpty()) "" else "   ·   " + it.joinToString() }
-        status.text = "$load   ·   $audio$midi\nlast MIDI in: ${MidiMonitor.last}"
+        val audio = if (TonitorBridge.isRunning()) "${rate / 100 / 10.0} kHz out (engines at 44.1 kHz)" else "audio off"
+        val load = "${TonitorBridge.load()} %   (peak ${TonitorBridge.loadPeak()} %)"
+        pageOutput.showStatus(audio, load, TonitorBridge.voices(), midiInput.connected, MidiMonitor.last)
     }
 
     // The meter: -60 dB .. 0 dB across the strip.

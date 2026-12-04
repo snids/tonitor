@@ -22,7 +22,7 @@ happened (a screenshot helps), and for a crash or build error, copy the red text
 - [ ] Every engine sounds on every strip: switch a strip through all eight engines and play each.
 - [ ] Several kinds per engine sound as expected (choosing a kind draws a new sound of it each time; NEW draws
       another of the same kind).
-- [ ] With MidiSeq playing all eight strips: note the **load** and **peak** on the status line, single notes and
+- [ ] With MidiSeq playing all eight strips: note the **load** and **peak** on page 3 (EQ · MONITOR), single notes and
       chords (write the numbers down).
 - [ ] Heavy use (chords on all strips, long releases): any crackles, dropouts, or notes cut short?
 - [ ] PERF held while everything plays: still clean?
@@ -38,13 +38,13 @@ happened (a screenshot helps), and for a crash or build error, copy the red text
 - [ ] Tonitor in the background (MidiSeq on screen): it keeps playing, and the screen is up to date on return.
 
 ### Page 1 (strips)
-- [ ] The header fits on every strip: number, MIDI channel, octave, path.
+- [ ] The header fits on every strip, with a gap between its parts: number, channel (CH), octave − / +, path.
 - [ ] Each macro fader is named for the engine (they change with the engine); touching one shows its full name and
       value above the faders.
 - [ ] Macros change the sound; double-tap returns a fader to its middle (the sound as drawn).
 - [ ] FX cycles filter / grains → crush / drive → reverb / delay; each fader works.
 - [ ] Level (double-tap: 0 dB) and pan.
-- [ ] Path (OPEN / AMB / EXP): new sounds lean that way.
+- [ ] Path (○ OPEN, ≈ AMBIENT, ✱ EXPERIMENTAL; the menu names them): new sounds lean that way.
 - [ ] Faders are comfortable to hit; labels are readable.
 - [ ] Tapping a strip's number outlines it and opens it on page 2.
 
@@ -60,6 +60,13 @@ happened (a screenshot helps), and for a crash or build error, copy the red text
 - [ ] PERF FX: HOLD (and PERF in the top bar) moves the effects; MIX, ALL STRIPS, STRIP FX, MASTER FX do what they
       say.
 
+### Page 3 (EQ · MONITOR)
+- [ ] The monitor shows the audio rate, load and peak, the MIDI ports, the last MIDI message, and each MIDI
+      channel lights while notes arrive on it.
+- [ ] EQ: each band boosts / cuts around its frequency (60 Hz .. 8 kHz, ±12 dB) on everything, effects included;
+      double-tap a band or FLAT returns it to flat.
+- [ ] The EQ is as it was after closing and opening the app.
+
 ### Saving
 - [ ] Set up sounds and settings, leave the app (home button), close it from recent apps, open it again: all as it was.
 
@@ -74,3 +81,7 @@ happened (a screenshot helps), and for a crash or build error, copy the red text
 - Phase 3: the two pages (strips; MOD · FX), every fader on a CC, MIDI never waiting on a new sound.
 - The path shown as OPEN / AMB / EXP so the strip header fits; PERF buttons in their own colour.
 - Full screen: the status and navigation bars hidden (a swipe shows them a moment).
+- Strip header: the path as a symbol (○ ≈ ✱), channel as CH n, narrower octave buttons with gaps; condensed type
+  throughout so more of each name fits; every strip outlined (dim; the chosen one bright).
+- Page 3, EQ · MONITOR: the load, ports and MIDI monitor moved off the top bar; an eight-band master EQ at the end
+  of the chain (as in Mutables: 60 Hz .. 8 kHz, ±12 dB, Q 1.2), kept in the app's preferences.
