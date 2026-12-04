@@ -8,6 +8,9 @@ to Done. The testing checklist is also in `android/README.md`.
 ## Ideas
 
 - A fifth page: the manual, inside the app (not now).
+- Export / import patches and setups to a folder outside the app (e.g. Downloads, through Android's file picker), so
+  they survive an uninstall and can be backed up or shared. Today they live only in the app's own storage
+  (`patches/strip`, `patches/setup`), which uninstalling deletes.
 - Pitch bend (the firmware has none).
 - Set the voice count from the tablet's measured load.
 - Render at 48 kHz (the tablet's own rate) instead of converting from 44.1 kHz.
