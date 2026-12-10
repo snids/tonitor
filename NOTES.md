@@ -56,7 +56,9 @@ happened (a screenshot helps), and for a crash or build error, copy the red text
       effects, sends, pan, level and own envelope stay where they were; a matrix you have set stays too.
 - [ ] RST: every fader but the level goes to zero (macros, pan, effects, sends), the envelope to the sound's own,
       the matrix empties; the sound, channel, octave, path and mute stay; the line above the faders says RESET.
-- [ ] FX (its own row, under RST and MUTE) cycles filter / grains → crush / drive → reverb / delay; each fader works.
+- [ ] HOLD (between RST and MUTE, lit in the strip's colour): notes let go keep sounding and new ones add to
+      them, from MIDI or the keys; HOLD off lets them all go; ALL OFF too; the line under the faders says HOLD.
+- [ ] FX (its own row, under RST, HOLD and MUTE) cycles filter / grains → crush / drive → reverb / delay; each fader works.
 - [ ] Level (double-tap: 0 dB) and pan.
 - [ ] Path (○ OPEN, ≈ AMBIENT, ✱ EXPERIMENTAL; the menu names them): new sounds lean that way.
 - [ ] Faders are comfortable to hit; labels are readable.
@@ -134,3 +136,5 @@ happened (a screenshot helps), and for a crash or build error, copy the red text
   sound brings its own modulation, as the FM-1's HOME).
 - RST on each strip (tn_strip_reset): everything to zero but the level (macros, pan, effects, sends, the sound's own
   envelope, the matrix cleared, the LFOs at their defaults); the sound, channel, octave, path and mute kept.
+- HOLD on each strip, between RST and MUTE (TN_P_HOLD): notes let go sound on, as under a sustain pedal, until HOLD
+  is off (or ALL OFF); from MIDI and the keys alike. Not kept in states or patches.

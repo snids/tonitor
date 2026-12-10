@@ -15,7 +15,7 @@ colour). A new sound keeps the strip's settings: its macros, effects, sends, pan
 they are, and so does the modulation once you have set it by hand (until then each new sound brings its own, as on the
 FM-1). **RST** sets everything on the strip to zero but its level: the macros (the sound as drawn), pan, effects and
 sends, the sound's own envelope, the modulation cleared and the LFOs at their defaults; the sound, channel, octave,
-path and mute stay. **MUTE** silences the strip, sends included. Then eight faders: the engine's four macros, two effects (**FX**
+path and mute stay. **HOLD** keeps notes sounding after you let go (as a sustain pedal; new notes add to them) until you turn it off. **MUTE** silences the strip, sends included. Then eight faders: the engine's four macros, two effects (**FX**
 switches between filter / grains, crush / drive and the reverb / delay sends), level and pan. Centred faders fill
 from the middle; double-tap a fader to reset it. The line above the faders names the fader under your finger and its
 value. Tap a strip's number to choose it for page 2 and PERF.
@@ -125,7 +125,9 @@ happened (a screenshot helps), and for a crash or build error, copy the red text
       effects, sends, pan, level and own envelope stay where they were; a matrix you have set stays too.
 - [ ] RST: every fader but the level goes to zero (macros, pan, effects, sends), the envelope to the sound's own,
       the matrix empties; the sound, channel, octave, path and mute stay; the line above the faders says RESET.
-- [ ] FX (its own row, under RST and MUTE) cycles filter / grains → crush / drive → reverb / delay; each fader works.
+- [ ] HOLD (between RST and MUTE, lit in the strip's colour): notes let go keep sounding and new ones add to
+      them, from MIDI or the keys; HOLD off lets them all go; ALL OFF too; the line under the faders says HOLD.
+- [ ] FX (its own row, under RST, HOLD and MUTE) cycles filter / grains → crush / drive → reverb / delay; each fader works.
 - [ ] Level (double-tap: 0 dB) and pan.
 - [ ] Path (○ OPEN, ≈ AMBIENT, ✱ EXPERIMENTAL; the menu names them): new sounds lean that way.
 - [ ] Faders are comfortable to hit; labels are readable.

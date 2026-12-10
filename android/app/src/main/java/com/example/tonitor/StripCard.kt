@@ -1,6 +1,6 @@
 // StripCard.kt
 // One strip on page 1: its channel (a MIDI channel, or KEYS: the keyboard under the strips), octave and path; its
-// engine, kind and NEW; the four macros, two effect faders (FX switches which two), level and pan; RST; MUTE; a meter,
+// engine, kind and NEW; the four macros, two effect faders (FX switches which two), level and pan; RST; HOLD; MUTE; a meter,
 // and a readout of the fader under the finger.
 package com.example.tonitor
 
@@ -49,6 +49,7 @@ class StripCard(context: Context, val strip: Int, private val onSelect: (Int) ->
     private val kind = ChoiceButton(context, 16f).apply { arrow = false }
     private val readout = context.text("", 12f, Color.WHITE)
     private val mute = ToggleButton(context, "MUTE", Color.WHITE)
+    private val hold = ToggleButton(context, "HOLD", colour)      // notes let go sound on, until HOLD is off
 
     // RST: the strip's settings to zero (macros, pan, effects, sends, envelope, modulation); not its level or sound.
     private val reset = context.button("RST", 13f) {
@@ -111,7 +112,7 @@ class StripCard(context: Context, val strip: Int, private val onSelect: (Int) ->
         header.addView(path, LayoutParams(context.dp(36), LayoutParams.MATCH_PARENT).apply { marginStart = context.dp(8) })
         addView(header)
 
-        // The sound (engine, kind); under it RST and MUTE; under them the FX button. NEW (another sound of the same
+        // The sound (engine, kind); under it RST, HOLD and MUTE; under them the FX button. NEW (another sound of the same
         // kind) beside all three rows, in the strip's colour.
         val sound = LinearLayout(context).apply {
             orientation = HORIZONTAL
@@ -124,7 +125,7 @@ class StripCard(context: Context, val strip: Int, private val onSelect: (Int) ->
             if (k != null) Engine.post { TonitorBridge.newSound(strip, k) }   // a new sound of that kind
         }
 
-        // RST and MUTE, side by side, each half the row.
+        // RST, HOLD and MUTE, side by side, a third of the row each.
         val buttons = LinearLayout(context).apply {
             orientation = HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -135,6 +136,12 @@ class StripCard(context: Context, val strip: Int, private val onSelect: (Int) ->
             mute.on = on                                     // (at once; the synth confirms it)
             set(TonitorBridge.P_MUTE, if (on) 1 else 0)
         }
+        hold.setOnClickListener {
+            val on = !hold.on
+            hold.on = on                                     // (at once; the synth confirms it)
+            set(TonitorBridge.P_HOLD, if (on) 1 else 0)
+        }
+        buttons.addView(hold, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = context.dp(6) })
         buttons.addView(mute, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
 
         val left = LinearLayout(context).apply { orientation = VERTICAL }
@@ -225,6 +232,7 @@ class StripCard(context: Context, val strip: Int, private val onSelect: (Int) ->
         val m = model ?: return ""
         return listOfNotNull(
             if (m.value(TonitorBridge.P_MUTE) != 0) "MUTED" else null,
+            if (m.value(TonitorBridge.P_HOLD) != 0) "HOLD" else null,
             if (m.value(TonitorBridge.P_CHANNEL) == 0) "MIDI off" else null,
             if (m.value(TonitorBridge.P_CHANNEL) == TonitorBridge.KEYS) "played from the keys below" else null
         ).joinToString("   ·   ")
@@ -239,6 +247,7 @@ class StripCard(context: Context, val strip: Int, private val onSelect: (Int) ->
         octave.text = if (o > 0) "OCT +$o" else "OCT $o"
         path.show(m.value(TonitorBridge.P_PATH))
         mute.on = m.value(TonitorBridge.P_MUTE) != 0
+        hold.on = m.value(TonitorBridge.P_HOLD) != 0
         engine.show(m.engine)
         kind.choices = m.kinds.map { it.second }
         kind.show(m.kinds.indexOfFirst { it.first == m.kind })

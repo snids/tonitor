@@ -50,6 +50,8 @@ enum {
     TN_P_MOD0,                   /* the modulation matrix: slot n (0 .. TN_MOD_SLOTS - 1) at TN_P_MOD0 + 3n: from
                                   * (a source: 0 off), to (a destination), amount (-100 .. 100). See TN_P_MOD_SRC */
     TN_P_MUTE = TN_P_MOD0 + 3 * TN_MOD_SLOTS,   /* 0 / 1: the strip silent (its level and sends to nothing; it plays) */
+    TN_P_HOLD,                   /* 0 / 1: notes let go keep sounding (as a sustain pedal) until HOLD is off; not
+                                  * kept in states or patches */
     TN_P_N
 };
 #define TN_P_MOD_SRC(n) (TN_P_MOD0 + 3 * (n))

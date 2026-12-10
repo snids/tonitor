@@ -42,7 +42,8 @@ object TonitorBridge {
     const val MOD_SOURCES = 6    // OFF, LFO 1, LFO 2, VELOCITY, KEY, RANDOM
     const val MOD_DESTS = 14     // the 4 macros, FILTER, GRAINS, CRUSH, DRIVE, REVERB, DELAY, LEVEL, PAN, LFO 1 RATE, LFO 2 RATE
     const val P_MUTE = P_MOD0 + 3 * MOD_SLOTS   // 0 / 1: the strip silent (its level and sends to nothing)
-    const val P_COUNT = P_MUTE + 1
+    const val P_HOLD = P_MUTE + 1               // 0 / 1: notes let go keep sounding until HOLD is off
+    const val P_COUNT = P_HOLD + 1
 
     // A strip's channel that is the keyboard under the strips, not MIDI (TN_KEYS).
     const val KEYS = 17

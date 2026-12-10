@@ -258,6 +258,8 @@ void tn_render(float *out, uint32_t frames)
 /* ------------------------------------------------------------------ life --- */
 static uint8_t tn_ch[NLAYER];            /* each strip's MIDI channel in, 0 off */
 static uint8_t tn_held[NLAYER][128];     /* each note in: what it plays on the strip (+ 1), 0 none */
+static uint8_t tn_hold[NLAYER];          /* TN_P_HOLD */
+static uint8_t tn_sus[NLAYER][128];      /* 1: the note was let go while HOLD was on, and still sounds */
 static uint8_t tn_vol = 70;
 static uint8_t tn_mod_own[NLAYER];       /* 1: the strip's matrix (and LFOs) set by hand -- a new sound keeps it;
                                           * 0: as drawn with the sound -- a new sound brings its own */
@@ -322,6 +324,7 @@ static void strip_notes_off_held(uint32_t l)     /* (midi_lock held) */
             note_release(l, tn_held[l][n] - 1u);
             tn_held[l][n] = 0;
         }
+    memset(tn_sus[l], 0, sizeof tn_sus[l]);
 }
 static void strip_notes_off(uint32_t l)
 {
@@ -356,10 +359,15 @@ static void notes_to(uint32_t ch, int on, uint32_t d1, uint32_t d2)
         int32_t nt;
         if (tn_ch[l] != ch)
             continue;
+        if ((!on || !d2) && tn_hold[l] && tn_held[l][d1]) {   /* HOLD: a note let go sounds on */
+            tn_sus[l][d1] = 1;
+            continue;
+        }
         if (tn_held[l][d1]) {                    /* a note off; or the same note again, unreleased: let go first */
             note_release(l, tn_held[l][d1] - 1u);
             tn_held[l][d1] = 0;
         }
+        tn_sus[l][d1] = 0;
         if (!on || !d2)
             continue;
         nt = (int32_t)d1 + 12 * ui.oct[l];
@@ -583,6 +591,7 @@ static tn_param_info_t P_INFO[TN_P_N] = {   /* (declared above, for the CCs) */
     [TN_P_LFO2_FADE] = {0, 100, 0, "LFO 2 FADE"},
     /* (the matrix's slots: pinfo_fill) */
     [TN_P_MUTE] = {0, 1, 0, "MUTE"},
+    [TN_P_HOLD] = {0, 1, 0, "HOLD"},
 };
 static tn_param_info_t M_INFO[TN_M_N] = {
     [TN_M_REV_SIZE] = {0, 100, 0, "SIZE"},
@@ -697,6 +706,7 @@ static int32_t get_locked(uint32_t l, int p)   /* (the control lock held) */
     case TN_P_CHANNEL: v = tn_ch[l]; break;
     case TN_P_PATH: v = ui.path[l]; break;
     case TN_P_MUTE: v = tn_mute[l]; break;
+    case TN_P_HOLD: v = tn_hold[l]; break;
     default:
         if (p <= TN_P_LFO2_FADE) {
             const mlfo_t *f = &lay_mod[l].lfo[(p - TN_P_LFO1_SHAPE) / 4];
@@ -791,6 +801,22 @@ static void set_locked(uint32_t l, int p, int32_t v)   /* (the control lock held
         break;
     case TN_P_PATH: ui.path[l] = (uint8_t)v; break;
     case TN_P_MUTE: tn_mute[l] = (uint8_t)v; break;
+    case TN_P_HOLD:
+        pthread_mutex_lock(&midi_lock);
+        tn_hold[l] = (uint8_t)v;
+        if (!v) {                                /* (off: the notes it kept go) */
+            uint32_t n;
+            for (n = 0; n < 128u; n++)
+                if (tn_sus[l][n]) {
+                    tn_sus[l][n] = 0;
+                    if (tn_held[l][n]) {
+                        note_release(l, tn_held[l][n] - 1u);
+                        tn_held[l][n] = 0;
+                    }
+                }
+        }
+        pthread_mutex_unlock(&midi_lock);
+        break;
     default:                                     /* (the LFOs and the matrix: set by hand from now on) */
         tn_mod_own[l] = 1;
         if (p <= TN_P_LFO2_FADE) {

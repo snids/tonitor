@@ -504,6 +504,41 @@ static void check_old_formats(void)
     printf("old formats ok (TNS1, TSP1)\n");
 }
 
+/* HOLD: a note let go sounds on while HOLD is on; HOLD off lets it go */
+static void check_hold(void)
+{
+    int32_t quiet;
+    tn_set_engine(5, TN_ENG_OBRADOR);
+    tn_set(5, TN_P_SUSTAIN, 100);
+    tn_set(5, TN_P_RELEASE, 5);
+    run(6.0, 0, 0);
+    quiet = tn_meter(5);
+    tn_set(5, TN_P_HOLD, 1);
+    midi3(0x95, 57, 100);
+    midi3(0x95, 64, 100);
+    run(0.3, 0, 0);
+    midi3(0x85, 57, 0);
+    midi3(0x95, 64, 0);                          /* (a note-on at velocity 0: an off too) */
+    run(3.0, 0, 0);
+    if (tn_meter(5) < quiet + 300)
+        FAIL("hold: strip 6 silent 3 s after its notes were let go (level %d)", tn_meter(5));
+    tn_set(5, TN_P_HOLD, 0);
+    run(3.0, 0, 0);
+    if (tn_meter(5) > quiet + 300)
+        FAIL("hold off: strip 6 still sounds (level %d)", tn_meter(5));
+    tn_set(5, TN_P_HOLD, 1);                     /* ALL OFF lets held notes go too */
+    midi3(0x95, 60, 100);
+    midi3(0x85, 60, 0);
+    tn_all_notes_off();
+    run(3.0, 0, 0);
+    if (tn_meter(5) > quiet + 300)
+        FAIL("hold: strip 6 sounds after all notes off (level %d)", tn_meter(5));
+    tn_set(5, TN_P_HOLD, 0);
+    tn_set(5, TN_P_ENV_OWN, 0);
+    tn_set_engine(5, TN_ENG_BAYAREA);
+    printf("hold ok\n");
+}
+
 static void check_perf(void)
 {
     stats_t st = {0};
@@ -560,6 +595,7 @@ static int cmd_check(const char *dir)
     check_state();
     check_patch();
     check_keys();
+    check_hold();
     check_new_reset();
     check_old_formats();
     check_perf();
