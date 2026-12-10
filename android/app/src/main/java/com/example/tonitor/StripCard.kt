@@ -93,7 +93,7 @@ class StripCard(context: Context, val strip: Int, private val onSelect: (Int) ->
         setPadding(context.dp(10), context.dp(8), context.dp(10), context.dp(8))
         selectedStrip = false
 
-        // Header: number (tap: choose this strip for page 2), channel, octave, path.
+        // Header: number (tap: choose this strip for page 2), channel, octave. (The path is at the right, over NEW.)
         val header = LinearLayout(context).apply {
             orientation = HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -109,11 +109,10 @@ class StripCard(context: Context, val strip: Int, private val onSelect: (Int) ->
             marginEnd = context.dp(3)
         })
         header.addView(stepButton("+") { set(TonitorBridge.P_OCTAVE, octaveValue() + 1) })
-        header.addView(path, LayoutParams(context.dp(36), LayoutParams.MATCH_PARENT).apply { marginStart = context.dp(8) })
-        addView(header)
 
-        // The sound (engine, kind); under it RST, HOLD and MUTE; under them the FX button. NEW (another sound of the same
-        // kind) beside all three rows, in the strip's colour.
+        // Under the header the sound (engine, kind); under it RST, HOLD and MUTE; under them the FX button. At the
+        // right of all four rows, one column: the path over NEW (another sound of the same kind, in the strip's
+        // colour), the same width and height each.
         val sound = LinearLayout(context).apply {
             orientation = HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -145,7 +144,8 @@ class StripCard(context: Context, val strip: Int, private val onSelect: (Int) ->
         buttons.addView(mute, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
 
         val left = LinearLayout(context).apply { orientation = VERTICAL }
-        left.addView(sound)
+        left.addView(header)
+        left.addView(sound, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = context.dp(6) })
         left.addView(buttons, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = context.dp(6) })
         left.addView(fxButton, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = context.dp(6) })
 
@@ -156,20 +156,12 @@ class StripCard(context: Context, val strip: Int, private val onSelect: (Int) ->
             background = rounded(colour, context.dp(4).toFloat())
             setTextColor(Color.BLACK)
         }
-        val block = LinearLayout(context).apply {
-            orientation = HORIZONTAL
-            setPadding(0, context.dp(6), 0, 0)
-        }
+        val right = LinearLayout(context).apply { orientation = VERTICAL }
+        right.addView(path, LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
+        right.addView(newButton, LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f).apply { topMargin = context.dp(6) })
+        val block = LinearLayout(context).apply { orientation = HORIZONTAL }
         block.addView(left, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
-        // The path button above takes NEW's width (the octave buttons move left to make room).
-        newButton.addOnLayoutChangeListener { v, _, _, _, _, _, _, _, _ ->
-            val w = v.width
-            if (w > 0 && path.layoutParams.width != w) {
-                path.layoutParams.width = w
-                path.post { path.requestLayout() }
-            }
-        }
-        block.addView(newButton, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.MATCH_PARENT).apply {
+        block.addView(right, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.MATCH_PARENT).apply {
             marginStart = context.dp(6)
         })
         addView(block)
