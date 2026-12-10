@@ -1,5 +1,7 @@
 # Tonitor (Android port)
 
+Work on `main`: commit and push there, no other branches (the user pulls `main` into Android Studio).
+
 Check NOTES.md for open work (Bugs and Ideas). When something is fixed, move it to the Done section of NOTES.md.
 
 - `firmware/` is the FM-1 firmware (upstream: nzimas/tonitor). Changes there must leave the FM-1 build as it was:
