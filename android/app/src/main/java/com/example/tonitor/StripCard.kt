@@ -23,7 +23,7 @@ class StripCard(context: Context, val strip: Int, private val onSelect: (Int) ->
     // KEYS (the keyboard under the strips) first, then off and MIDI 1-16: menu item 0 is channel KEYS, item i the
     // channel value i - 1.
     private val channel = ChoiceButton(context, 14f).apply {
-        choices = listOf("KEYS (the keyboard below)", "MIDI OFF") + (1..16).map { "MIDI $it" }
+        choices = listOf("KEYS", "MIDI OFF") + (1..16).map { "MIDI $it" }
         labels = listOf("KEYS", "CH –") + (1..16).map { "CH $it" }     // short on the strip, full in the menu
         arrow = false
         setPadding(context.dp(7), context.dp(4), context.dp(7), context.dp(4))
