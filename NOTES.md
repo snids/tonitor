@@ -7,6 +7,12 @@ to Done. The testing checklist is also in `android/README.md`.
 
 ## Ideas
 
+- The credit on page 3 ("Tonitor engines by Nuno Zimas") is broader than the truth: ANIMA, BAYAREA (his Vascular)
+  and HIVE (his DigiRust) are his; OBRADOR is his code after OberVave; DRUID is ported from Mutable Instruments Rings
+  (Émilie Gillet), CALIGULA follows LIRA-8 (Miguel Moreno), RUSSOLO re-makes Noisferatu (Robert Heel), FM is msfa
+  (Google, Pascal Gauthier; from Dexed, via Felucca). A truer line, when wanted: "Tonitor by Nuno Zimas
+  (nunozimas.com), with engines after Mutable Instruments Rings, LIRA-8, Noisferatu and Dexed. Free software under
+  the GNU GPL v3." (Full list: README.md Credits, LICENSING.md.)
 - A fifth page: the manual, inside the app (not now).
 - Export / import patches and setups to a folder outside the app (e.g. Downloads, through Android's file picker), so
   they survive an uninstall and can be backed up or shared. Today they live only in the app's own storage
