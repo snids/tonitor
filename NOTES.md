@@ -50,13 +50,13 @@ happened (a screenshot helps), and for a crash or build error, copy the red text
 - [ ] Each macro fader is named for the engine (they change with the engine); touching one shows its full name and
       value above the faders.
 - [ ] Macros change the sound; double-tap returns a fader to its middle (the sound as drawn).
-- [ ] MUTE (left of NEW) silences the strip at once, its reverb and delay sends too, without a click; it lights
+- [ ] MUTE (beside RST, under the engine and kind) silences the strip at once, its reverb and delay sends too, without a click; it lights
       white and the line under it says MUTED; unmuting brings it back; it is remembered after closing the app.
 - [ ] NEW (in the strip's colour, two rows tall) draws another sound of the same kind; easy to hit. The macros,
       effects, sends, pan, level and own envelope stay where they were; a matrix you have set stays too.
 - [ ] RST: every fader but the level goes to zero (macros, pan, effects, sends), the envelope to the sound's own,
       the matrix empties; the sound, channel, octave, path and mute stay; the line above the faders says RESET.
-- [ ] FX (at the left, under the engine) cycles filter / grains → crush / drive → reverb / delay; each fader works.
+- [ ] FX (its own row, under RST and MUTE) cycles filter / grains → crush / drive → reverb / delay; each fader works.
 - [ ] Level (double-tap: 0 dB) and pan.
 - [ ] Path (○ OPEN, ≈ AMBIENT, ✱ EXPERIMENTAL; the menu names them): new sounds lean that way.
 - [ ] Faders are comfortable to hit; labels are readable.

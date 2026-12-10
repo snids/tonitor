@@ -111,8 +111,8 @@ class StripCard(context: Context, val strip: Int, private val onSelect: (Int) ->
         header.addView(path, LayoutParams(context.dp(36), LayoutParams.MATCH_PARENT).apply { marginStart = context.dp(8) })
         addView(header)
 
-        // The sound (engine, kind) over the FX button and MUTE; NEW (another sound of the same kind) beside
-        // both rows, in the strip's colour.
+        // The sound (engine, kind); under it RST and MUTE; under them the FX button. NEW (another sound of the same
+        // kind) beside all three rows, in the strip's colour.
         val sound = LinearLayout(context).apply {
             orientation = HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -124,25 +124,23 @@ class StripCard(context: Context, val strip: Int, private val onSelect: (Int) ->
             if (k != null) Engine.post { TonitorBridge.newSound(strip, k) }   // a new sound of that kind
         }
 
-        val info = LinearLayout(context).apply {
+        // RST and MUTE, side by side, each half the row.
+        val buttons = LinearLayout(context).apply {
             orientation = HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
-        info.addView(fxButton)
-        info.addView(spacer(), LayoutParams(0, 1, 1f))
-        info.addView(reset, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply {
-            marginEnd = context.dp(6)
-        })
+        buttons.addView(reset, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = context.dp(6) })
         mute.setOnClickListener {
             val on = !mute.on
             mute.on = on                                     // (at once; the synth confirms it)
             set(TonitorBridge.P_MUTE, if (on) 1 else 0)
         }
-        info.addView(mute)
+        buttons.addView(mute, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
 
         val left = LinearLayout(context).apply { orientation = VERTICAL }
         left.addView(sound)
-        left.addView(info, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = context.dp(6) })
+        left.addView(buttons, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = context.dp(6) })
+        left.addView(fxButton, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = context.dp(6) })
 
         val newButton = context.button("NEW", 14f) {
             val k = model?.kind ?: -1
