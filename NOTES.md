@@ -143,3 +143,4 @@ happened (a screenshot helps), and for a crash or build error, copy the red text
 - The keyboard plays only the strip chosen (if it is on KEYS); note-offs go to every KEYS strip (none sticks when the
   choice changes mid-note), and a strip on HOLD keeps its notes. Choosing KEYS on a strip chooses it; the pads dim
   while the chosen strip is not on KEYS (tn_keys(strip, note, velocity)).
+- Page 3 (EQ · MONITOR): the credit at the foot of the monitor: Tonitor engines by Nuno Zimas, GPL v3.

@@ -77,6 +77,13 @@ class OutputPage(context: Context) : LinearLayout(context) {
             topMargin = context.dp(10)
         })
         buildCcGuide(box)
+        // The credit, at the foot of the panel.
+        box.addView(TextView(context), LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
+        box.addView(context.text("Tonitor engines by Nuno Zimas (nunozimas.com), from his FM-1 firmware. " +
+            "Free software under the GNU GPL v3.", 12f, TEXT_DIM).apply {
+            maxLines = 2
+            setPadding(0, context.dp(8), 0, 0)
+        })
         return box
     }
 
