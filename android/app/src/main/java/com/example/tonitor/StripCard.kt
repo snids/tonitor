@@ -161,6 +161,14 @@ class StripCard(context: Context, val strip: Int, private val onSelect: (Int) ->
             setPadding(0, context.dp(6), 0, 0)
         }
         block.addView(left, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
+        // The path button above takes NEW's width (the octave buttons move left to make room).
+        newButton.addOnLayoutChangeListener { v, _, _, _, _, _, _, _, _ ->
+            val w = v.width
+            if (w > 0 && path.layoutParams.width != w) {
+                path.layoutParams.width = w
+                path.post { path.requestLayout() }
+            }
+        }
         block.addView(newButton, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.MATCH_PARENT).apply {
             marginStart = context.dp(6)
         })
