@@ -43,9 +43,11 @@ happened (a screenshot helps), and for a crash or build error, copy the red text
 ### Page 1 (strips)
 - [ ] STRIPS 1-4 and STRIPS 5-8 at the top each show their four strips (the one chosen lit); strips not shown keep
       playing.
-- [ ] The keyboard: a strip whose channel is KEYS (first in the channel menu) plays from the pads, chords too; two
-      strips on KEYS play together; the strip's OCT moves it; pads light in the first KEYS strip's colour; KEYS
-      VELOCITY (page 3) sets how hard; nothing sticks when you switch pages or leave the app with a pad held.
+- [ ] The keyboard plays only the strip chosen (outlined), if it is on KEYS; choosing KEYS in a strip's menu
+      chooses that strip; with another strip chosen (not on KEYS) the pads dim and play nothing. Pads light in the
+      chosen strip's colour; its OCT moves them; KEYS VELOCITY (page 3) sets how hard.
+- [ ] HOLD on one KEYS strip, play a note, choose another KEYS strip and play: the first keeps its held note until
+      its HOLD is off. Hold a pad, choose another strip, let go: no note sticks.
 - [ ] The header fits on every strip, with a gap between its parts: number, channel (CH / KEYS), octave − / +, path.
 - [ ] Each macro fader is named for the engine (they change with the engine); touching one shows its full name and
       value above the faders.
@@ -138,3 +140,6 @@ happened (a screenshot helps), and for a crash or build error, copy the red text
   envelope, the matrix cleared, the LFOs at their defaults); the sound, channel, octave, path and mute kept.
 - HOLD on each strip, between RST and MUTE (TN_P_HOLD): notes let go sound on, as under a sustain pedal, until HOLD
   is off (or ALL OFF); from MIDI and the keys alike. Not kept in states or patches.
+- The keyboard plays only the strip chosen (if it is on KEYS); note-offs go to every KEYS strip (none sticks when the
+  choice changes mid-note), and a strip on HOLD keeps its notes. Choosing KEYS on a strip chooses it; the pads dim
+  while the chosen strip is not on KEYS (tn_keys(strip, note, velocity)).

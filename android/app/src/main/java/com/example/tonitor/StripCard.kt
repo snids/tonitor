@@ -27,7 +27,10 @@ class StripCard(context: Context, val strip: Int, private val onSelect: (Int) ->
         labels = listOf("KEYS", "CH –") + (1..16).map { "CH $it" }     // short on the strip, full in the menu
         arrow = false
         setPadding(context.dp(7), context.dp(4), context.dp(7), context.dp(4))
-        onChoose = { i -> set(TonitorBridge.P_CHANNEL, if (i == 0) TonitorBridge.KEYS else i - 1) }
+        onChoose = { i ->
+            set(TonitorBridge.P_CHANNEL, if (i == 0) TonitorBridge.KEYS else i - 1)
+            if (i == 0) onSelect(strip)                      // (KEYS: the keyboard plays the strip chosen)
+        }
     }
     private val octave = context.text("OCT 0", 14f, Color.WHITE).apply { gravity = Gravity.CENTER }
 

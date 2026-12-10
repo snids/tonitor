@@ -219,7 +219,10 @@ class MainActivity : AppCompatActivity() {
     private fun showPage(n: Int, strips: Int = bank) {
         if (n != 0 || strips != bank) keyboard.releaseAll()
         bank = strips
-        if (n == 0 && selected / 4 != bank && ::pageDetail.isInitialized) select(bank * 4)   // (PERF: a strip in view)
+        if (n == 0 && selected / 4 != bank && ::pageDetail.isInitialized) {   // (a strip in view: its first on KEYS)
+            val keys = (bank * 4 until bank * 4 + 4).firstOrNull { channels[it] == TonitorBridge.KEYS }
+            select(keys ?: bank * 4)
+        }
         bankRows.forEachIndexed { i, r -> r.visibility = if (i == bank) View.VISIBLE else View.GONE }
         pageStrips.visibility = if (n == 0) View.VISIBLE else View.GONE
         pageDetail.visibility = if (n == 1) View.VISIBLE else View.GONE
@@ -234,10 +237,11 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    // The strip page 2 and PERF act on.
+    // The strip page 2, PERF and the keyboard act on.
     private fun select(i: Int) {
         selected = i
         cards.forEach { it.selectedStrip = it.strip == i }
+        keyboard.playStrip(i, channels[i] == TonitorBridge.KEYS)
         pageDetail.select(i)
         pagePatches.select(i)
         readStrip(i)
@@ -246,8 +250,7 @@ class MainActivity : AppCompatActivity() {
     private fun readStrip(i: Int) {
         Engine.post({ StripModel.read(i) }) { m ->
             channels[i] = m.value(TonitorBridge.P_CHANNEL)
-            val first = channels.indexOfFirst { it == TonitorBridge.KEYS }
-            keyboard.accent = if (first >= 0) STRIP_COLOURS[first] else Color.WHITE
+            if (i == selected) keyboard.playStrip(i, channels[i] == TonitorBridge.KEYS)
             cards[i].show(m)
             pageDetail.show(m)
             pagePatches.show(m)

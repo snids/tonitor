@@ -8,7 +8,8 @@ start, each listening on its own MIDI channel (strip 1 on channel 1 .. strip 8 o
 
 **Page 1, STRIPS 1-4 / STRIPS 5-8:** four strips at a time (the two buttons at the top choose which four), over a
 keyboard of pads: two octaves, chromatic, C3-B3 below and C4-B4 above. Each strip has its channel (CH: a MIDI channel,
-off, or **KEYS**: the keyboard below — any number of strips on KEYS play it together, each with its own octave),
+off, or **KEYS**: the keyboard below, which plays the strip chosen — outlined; tap its number — if it is on KEYS,
+and no other; a strip on KEYS with HOLD on keeps its held notes while you play another),
 octave (− / +) and path (○ OPEN, ≈ AMBIENT, ✱ EXPERIMENTAL: what new sounds lean towards); its engine and kind, and
 **NEW** (another sound of the same kind; choosing a kind draws a new sound of it, as on the FM-1; NEW is in the strip's
 colour). A new sound keeps the strip's settings: its macros, effects, sends, pan, level and its own envelope stay as
@@ -112,9 +113,11 @@ happened (a screenshot helps), and for a crash or build error, copy the red text
 ### Page 1 (strips)
 - [ ] STRIPS 1-4 and STRIPS 5-8 at the top each show their four strips (the one chosen lit); strips not shown keep
       playing.
-- [ ] The keyboard: a strip whose channel is KEYS (first in the channel menu) plays from the pads, chords too; two
-      strips on KEYS play together; the strip's OCT moves it; pads light in the first KEYS strip's colour; KEYS
-      VELOCITY (page 3) sets how hard; nothing sticks when you switch pages or leave the app with a pad held.
+- [ ] The keyboard plays only the strip chosen (outlined), if it is on KEYS; choosing KEYS in a strip's menu
+      chooses that strip; with another strip chosen (not on KEYS) the pads dim and play nothing. Pads light in the
+      chosen strip's colour; its OCT moves them; KEYS VELOCITY (page 3) sets how hard.
+- [ ] HOLD on one KEYS strip, play a note, choose another KEYS strip and play: the first keeps its held note until
+      its HOLD is off. Hold a pad, choose another strip, let go: no note sticks.
 - [ ] The header fits on every strip, with a gap between its parts: number, channel (CH / KEYS), octave − / +, path.
 - [ ] Each macro fader is named for the engine (they change with the engine); touching one shows its full name and
       value above the faders.

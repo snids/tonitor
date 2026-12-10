@@ -350,14 +350,14 @@ int tn_param_cc(int p)
     return -1;
 }
 
-/* a note to every strip listening on ch (a MIDI channel 1 .. 16, or TN_KEYS): on (velocity d2, 0 an off) or off
- * (midi_lock held) */
-static void notes_to(uint32_t ch, int on, uint32_t d1, uint32_t d2)
+/* a note to every strip listening on ch (a MIDI channel 1 .. 16, or TN_KEYS) -- or to strip only alone, if it is
+ * one of them (only < 0: all): on (velocity d2, 0 an off) or off (midi_lock held) */
+static void notes_to(uint32_t ch, int32_t only, int on, uint32_t d1, uint32_t d2)
 {
     uint32_t l;
     for (l = 0; l < NLAYER; l++) {
         int32_t nt;
-        if (tn_ch[l] != ch)
+        if (tn_ch[l] != ch || (only >= 0 && (int32_t)l != only))
             continue;
         if ((!on || !d2) && tn_hold[l] && tn_held[l][d1]) {   /* HOLD: a note let go sounds on */
             tn_sus[l][d1] = 1;
@@ -380,12 +380,18 @@ static void notes_to(uint32_t ch, int on, uint32_t d1, uint32_t d2)
     }
 }
 
-void tn_keys(int note, int velocity)
+/* the keys: a note on to the strip chosen alone (if it is on KEYS); a note off to every strip on KEYS, so a key let go
+ * after another strip was chosen still lets go of its note (and a strip on HOLD keeps what it holds) */
+void tn_keys(int strip, int note, int velocity)
 {
     if (!inited || note < 0 || note > 127)
         return;
     pthread_mutex_lock(&midi_lock);
-    notes_to(TN_KEYS, velocity > 0, (uint32_t)note, (uint32_t)clampi(velocity, 0, 127));
+    if (velocity > 0)
+        notes_to(TN_KEYS, strip >= 0 && strip < NLAYER ? strip : NLAYER, 1, (uint32_t)note,
+                 (uint32_t)clampi(velocity, 1, 127));
+    else
+        notes_to(TN_KEYS, -1, 0, (uint32_t)note, 0);
     pthread_mutex_unlock(&midi_lock);
 }
 
@@ -400,7 +406,7 @@ void tn_midi(const uint8_t *msg, uint32_t len)
     d2 = len > 2u ? msg[2] & 0x7Fu : 0u;
     if (st == 0x80u || st == 0x90u) {
         pthread_mutex_lock(&midi_lock);
-        notes_to(ch, st == 0x90u, d1, d2);
+        notes_to(ch, -1, st == 0x90u, d1, d2);
         pthread_mutex_unlock(&midi_lock);
     } else if (st == 0xB0u) {
         if (d1 == 120u || d1 == 123u) {          /* all sound off, all notes off */

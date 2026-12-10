@@ -360,37 +360,70 @@ static void check_patch(void)
 }
 
 
-/* the screen's keyboard: the strips on KEYS play it, and only they; MIDI does not reach them */
+/* the screen's keyboard: the strip chosen plays it if it is on KEYS, no other; a key let go after another strip is
+ * chosen still lets go; a strip on HOLD keeps its note while another plays; MIDI does not reach a strip on KEYS */
 static void check_keys(void)
 {
     int32_t m0[TN_STRIPS];
     uint32_t l;
-    int32_t ch1 = tn_get(0, TN_P_CHANNEL), ch4 = tn_get(3, TN_P_CHANNEL);
+    int32_t ch1 = tn_get(0, TN_P_CHANNEL), ch4 = tn_get(3, TN_P_CHANNEL), e4 = tn_engine(3);
     tn_set(0, TN_P_CHANNEL, TN_KEYS);
     tn_set(3, TN_P_CHANNEL, TN_KEYS);
     if (tn_get(0, TN_P_CHANNEL) != TN_KEYS)
         FAIL("keys: channel %d, not KEYS", tn_get(0, TN_P_CHANNEL));
-    run(4.0, 0, 0);
+    tn_set(0, TN_P_SUSTAIN, 100);                /* (both hold a note while it is down, and let go quickly) */
+    tn_set(0, TN_P_RELEASE, 5);
+    tn_set_engine(3, TN_ENG_OBRADOR);
+    tn_set(3, TN_P_SUSTAIN, 100);
+    tn_set(3, TN_P_RELEASE, 5);
+    run(6.0, 0, 0);
     for (l = 0; l < TN_STRIPS; l++)
         m0[l] = tn_meter(l);
-    tn_keys(60, 100);
+    tn_keys(0, 60, 100);                         /* strip 1 chosen: it alone */
     run(0.4, 0, 0);
     for (l = 0; l < TN_STRIPS; l++) {
         int rose = tn_meter(l) > m0[l] + 300;
-        if (rose != (l == 0 || l == 3))
-            FAIL("keys: strip %u level %d, was %d", l + 1, tn_meter(l), m0[l]);
+        if (rose != (l == 0))
+            FAIL("keys, strip 1 chosen: strip %u level %d, was %d", l + 1, tn_meter(l), m0[l]);
     }
-    tn_keys(60, 0);
+    tn_keys(0, 60, 0);
     run(4.0, 0, 0);
+    tn_keys(1, 60, 100);                         /* strip 2 chosen, not on KEYS: nothing */
+    run(0.4, 0, 0);
+    for (l = 0; l < TN_STRIPS; l++)
+        if (tn_meter(l) > m0[l] + 300)
+            FAIL("keys, strip 2 chosen: strip %u sounds", l + 1);
+    tn_keys(1, 60, 0);
+    tn_set(3, TN_P_HOLD, 1);                     /* strip 4 on HOLD: its note sounds on .. */
+    tn_keys(3, 62, 100);
+    tn_keys(3, 62, 0);
+    tn_keys(0, 64, 100);                         /* .. while strip 1 is chosen and played; its key let go with strip 4
+                                                  * chosen again still lets go */
+    run(0.4, 0, 0);
+    if (tn_meter(0) < m0[0] + 300)
+        FAIL("keys: strip 1 silent");
+    tn_keys(3, 64, 0);
+    run(4.0, 0, 0);
+    if (tn_meter(0) > m0[0] + 300)
+        FAIL("keys: strip 1's note stuck (let go with strip 4 chosen): level %d", tn_meter(0));
+    if (tn_meter(3) < m0[3] + 300)
+        FAIL("keys: strip 4's held note gone (level %d)", tn_meter(3));
+    tn_set(3, TN_P_HOLD, 0);
+    run(4.0, 0, 0);
+    if (tn_meter(3) > m0[3] + 300)
+        FAIL("keys: strip 4 sounds after HOLD off (level %d)", tn_meter(3));
     m0[0] = tn_meter(0);
     midi3(0x90, 60, 100);                        /* channel 1: strip 1 is on KEYS now */
     run(0.4, 0, 0);
     midi3(0x80, 60, 0);
     if (tn_meter(0) > m0[0] + 300)
         FAIL("keys: strip 1 plays MIDI channel 1 while on KEYS");
+    tn_set(0, TN_P_ENV_OWN, 0);
+    tn_set(3, TN_P_ENV_OWN, 0);
+    tn_set_engine(3, e4);
     tn_set(0, TN_P_CHANNEL, ch1);
     tn_set(3, TN_P_CHANNEL, ch4);
-    printf("keys ok\n");
+    printf("keys ok (the strip chosen alone; HOLD on another)\n");
 }
 
 /* NEW keeps the strip's settings (the matrix once set by hand); RST zeroes all but the level */

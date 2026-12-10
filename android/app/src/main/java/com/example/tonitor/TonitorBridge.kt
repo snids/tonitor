@@ -78,8 +78,9 @@ object TonitorBridge {
     external fun midi(status: Int, data1: Int, data2: Int)
     external fun allNotesOff()
 
-    // The keyboard under the strips: a note to every strip on KEYS (velocity 0: let go). Any thread.
-    external fun keys(note: Int, velocity: Int)
+    // The keyboard under the strips: a note to strip (the one chosen) if it is on KEYS, no other; velocity 0 lets go
+    // on every strip on KEYS. Any thread.
+    external fun keys(strip: Int, note: Int, velocity: Int)
 
     // The CC that sets a strip parameter on the strip's channel, -1 if none.
     external fun paramCc(param: Int): Int

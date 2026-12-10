@@ -87,8 +87,9 @@ void tn_render(float *out, uint32_t frames);   /* interleaved stereo, -1 .. 1, a
 /* ---- MIDI in: one complete channel message (note on/off, CC); others ignored ---- */
 void tn_midi(const uint8_t *msg, uint32_t len);
 void tn_all_notes_off(void);
-void tn_keys(int note, int velocity);   /* the screen's keyboard: a note to every strip on TN_KEYS (velocity 0: let
-                                         * go); any thread, as tn_midi */
+void tn_keys(int strip, int note, int velocity);   /* the screen's keyboard, played on strip (the one chosen) if it
+                                                    * is on TN_KEYS, no other; velocity 0: let go, on every strip on
+                                                    * TN_KEYS. Any thread, as tn_midi */
 int tn_param_cc(int p);          /* the CC that sets parameter p on its strip's channel, -1 none (whole range: 0 .. 127,
                                   * 64 the middle of a centred one). 120 and 123: the strip's notes off */
 

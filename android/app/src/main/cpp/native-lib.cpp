@@ -232,8 +232,8 @@ Java_com_example_tonitor_TonitorBridge_allNotesOff(JNIEnv *, jobject) {
 }
 
 extern "C" JNIEXPORT void JNICALL
-Java_com_example_tonitor_TonitorBridge_keys(JNIEnv *, jobject, jint note, jint velocity) {
-    tn_keys(note, velocity);
+Java_com_example_tonitor_TonitorBridge_keys(JNIEnv *, jobject, jint strip, jint note, jint velocity) {
+    tn_keys(strip, note, velocity);
 }
 
 extern "C" JNIEXPORT jint JNICALL
