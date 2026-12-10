@@ -1,10 +1,12 @@
 // StripCard.kt
-// One strip on page 1: its channel, octave and path; its engine, kind and NEW; the four macros, two effect faders
-// (FX switches which two), level and pan; MUTE; a meter, and a readout of the fader under the finger.
+// One strip on page 1: its channel (a MIDI channel, or KEYS: the keyboard under the strips), octave and path; its
+// engine, kind and NEW; the four macros, two effect faders (FX switches which two), level and pan; RST; MUTE; a meter,
+// and a readout of the fader under the finger.
 package com.example.tonitor
 
 import android.content.Context
 import android.graphics.Color
+import android.os.SystemClock
 import android.view.Gravity
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -18,12 +20,14 @@ class StripCard(context: Context, val strip: Int, private val onSelect: (Int) ->
     private var model: StripModel? = null
 
     private val number = context.text("${strip + 1}", 22f, colour, bold = true)
+    // KEYS (the keyboard under the strips) first, then off and MIDI 1-16: menu item 0 is channel KEYS, item i the
+    // channel value i - 1.
     private val channel = ChoiceButton(context, 14f).apply {
-        choices = listOf("MIDI OFF") + (1..16).map { "MIDI $it" }
-        labels = listOf("CH –") + (1..16).map { "CH $it" }     // short on the strip, full in the menu
+        choices = listOf("KEYS (the keyboard below)", "MIDI OFF") + (1..16).map { "MIDI $it" }
+        labels = listOf("KEYS", "CH –") + (1..16).map { "CH $it" }     // short on the strip, full in the menu
         arrow = false
         setPadding(context.dp(7), context.dp(4), context.dp(7), context.dp(4))
-        onChoose = { i -> set(TonitorBridge.P_CHANNEL, i) }
+        onChoose = { i -> set(TonitorBridge.P_CHANNEL, if (i == 0) TonitorBridge.KEYS else i - 1) }
     }
     private val octave = context.text("OCT 0", 14f, Color.WHITE).apply { gravity = Gravity.CENTER }
 
@@ -45,6 +49,14 @@ class StripCard(context: Context, val strip: Int, private val onSelect: (Int) ->
     private val kind = ChoiceButton(context, 16f).apply { arrow = false }
     private val readout = context.text("", 12f, Color.WHITE)
     private val mute = ToggleButton(context, "MUTE", Color.WHITE)
+
+    // RST: the strip's settings to zero (macros, pan, effects, sends, envelope, modulation); not its level or sound.
+    private val reset = context.button("RST", 13f) {
+        Engine.post { TonitorBridge.stripReset(strip) }
+        readout.text = "RESET · all to zero but the level"
+        noteUntil = SystemClock.uptimeMillis() + 1500    // (shown a moment before the idle text returns)
+    }
+    private var noteUntil = 0L
     private val meter = Fader(context).apply {
         isEnabled = false
         stripDp = 4
@@ -118,6 +130,9 @@ class StripCard(context: Context, val strip: Int, private val onSelect: (Int) ->
         }
         info.addView(fxButton)
         info.addView(spacer(), LayoutParams(0, 1, 1f))
+        info.addView(reset, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply {
+            marginEnd = context.dp(6)
+        })
         mute.setOnClickListener {
             val on = !mute.on
             mute.on = on                                     // (at once; the synth confirms it)
@@ -212,14 +227,16 @@ class StripCard(context: Context, val strip: Int, private val onSelect: (Int) ->
         val m = model ?: return ""
         return listOfNotNull(
             if (m.value(TonitorBridge.P_MUTE) != 0) "MUTED" else null,
-            if (m.value(TonitorBridge.P_CHANNEL) == 0) "MIDI off" else null
+            if (m.value(TonitorBridge.P_CHANNEL) == 0) "MIDI off" else null,
+            if (m.value(TonitorBridge.P_CHANNEL) == TonitorBridge.KEYS) "played from the keys below" else null
         ).joinToString("   ·   ")
     }
 
     // Shows the strip as the synth has it.
     fun show(m: StripModel) {
         model = m
-        channel.show(m.value(TonitorBridge.P_CHANNEL))
+        val ch = m.value(TonitorBridge.P_CHANNEL)
+        channel.show(if (ch == TonitorBridge.KEYS) 0 else ch + 1)
         val o = m.value(TonitorBridge.P_OCTAVE)
         octave.text = if (o > 0) "OCT +$o" else "OCT $o"
         path.show(m.value(TonitorBridge.P_PATH))
@@ -237,7 +254,7 @@ class StripCard(context: Context, val strip: Int, private val onSelect: (Int) ->
         level.show(m.value(TonitorBridge.P_LEVEL))
         pan.show(m.value(TonitorBridge.P_PAN))
         if (macros.none { it.fader.touching } && fx.none { it.fader.touching } &&
-            !level.fader.touching && !pan.fader.touching) {
+            !level.fader.touching && !pan.fader.touching && SystemClock.uptimeMillis() >= noteUntil) {
             readout.text = idleText()
         }
     }

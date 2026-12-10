@@ -66,6 +66,16 @@ class OutputPage(context: Context) : LinearLayout(context) {
             }
             box.addView(row)
         }
+        // How hard the keyboard under the strips plays (the app's setting, kept by KeyVelocity).
+        val keyVelocity = ParamFader(context, false, Color.WHITE).apply {
+            setup("KEYS VELOCITY", "KEYS VEL", 1, 127, KeyVelocity.DEFAULT, false)
+            formatter = { "$it" }
+            onChange = { v -> KeyVelocity.set(v) }
+            show(KeyVelocity.value)
+        }
+        box.addView(keyVelocity, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply {
+            topMargin = context.dp(10)
+        })
         buildCcGuide(box)
         return box
     }
@@ -85,7 +95,7 @@ class OutputPage(context: Context) : LinearLayout(context) {
             "DELAY SEND" to listOf(b.P_DELAY),
             "ENVELOPE A D S R" to (0 until 4).map { b.P_ATTACK + it },
             "LFO 1, 2 RATE" to listOf(b.P_LFO1_SHAPE + b.LFO_RATE, b.P_LFO2_SHAPE + b.LFO_RATE),
-            "MOD A–D AMT" to (0 until b.MOD_SLOTS).map { b.P_MODA_SRC + 3 * it + b.MOD_AMT }
+            "MOD 1–4 AMOUNT" to (0 until b.MOD_SLOTS).map { b.P_MOD0 + 3 * it + b.MOD_AMT }
         ).mapNotNull { (name, params) ->
             val numbers = params.map { b.paramCc(it) }.filter { it >= 0 }
             if (numbers.isEmpty()) null else ccText(numbers) to name

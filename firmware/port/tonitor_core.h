@@ -21,6 +21,12 @@ extern "C" {
 #define TN_ENGINES 8
 #define TN_RATE 44100            /* the rate the engines render at */
 
+/* modulation slots per strip: one for every square of the matrix, each source (LFO 1, LFO 2, VELOCITY, KEY, RANDOM)
+ * to each destination (the 4 macros, FILTER, GRAINS, CRUSH, DRIVE, REVERB, DELAY, LEVEL, PAN, LFO 1 RATE, LFO 2 RATE):
+ * as many routes as the matrix has squares (the FM-1 has four) */
+#define TN_MOD_SLOTS 70
+#define TN_KEYS 17               /* a strip's MIDI channel: the screen's keyboard (tn_keys), not MIDI */
+
 enum { TN_ENG_FM, TN_ENG_ANIMA, TN_ENG_CALIGULA, TN_ENG_RUSSOLO, TN_ENG_DRUID, TN_ENG_BAYAREA, TN_ENG_HIVE, TN_ENG_OBRADOR };
 
 /* a strip's parameters */
@@ -37,17 +43,18 @@ enum {
     TN_P_ATTACK, TN_P_DECAY, TN_P_SUSTAIN, TN_P_RELEASE, /* 0 .. 100; setting one turns the strip's own envelope on */
     TN_P_ENV_OWN,                /* 0 the sound's own envelope, 1 the strip's (ATTACK .. RELEASE) */
     TN_P_OCTAVE,                 /* -3 .. 3: MIDI notes transposed by octaves */
-    TN_P_CHANNEL,                /* MIDI channel in: 0 off, 1 .. 16 */
+    TN_P_CHANNEL,                /* MIDI channel in: 0 off, 1 .. 16, TN_KEYS the screen's keyboard */
     TN_P_PATH,                   /* 0 OPEN, 1 AMBIENT, 2 EXPERIMENTAL: what new sounds lean towards */
     TN_P_LFO1_SHAPE, TN_P_LFO1_RATE, TN_P_LFO1_MODE, TN_P_LFO1_FADE,
     TN_P_LFO2_SHAPE, TN_P_LFO2_RATE, TN_P_LFO2_MODE, TN_P_LFO2_FADE,
-    TN_P_MODA_SRC, TN_P_MODA_DST, TN_P_MODA_AMT,
-    TN_P_MODB_SRC, TN_P_MODB_DST, TN_P_MODB_AMT,
-    TN_P_MODC_SRC, TN_P_MODC_DST, TN_P_MODC_AMT,
-    TN_P_MODD_SRC, TN_P_MODD_DST, TN_P_MODD_AMT,
-    TN_P_MUTE,                   /* 0 / 1: the strip silent (its level and sends to nothing; it still plays) */
+    TN_P_MOD0,                   /* the modulation matrix: slot n (0 .. TN_MOD_SLOTS - 1) at TN_P_MOD0 + 3n: from
+                                  * (a source: 0 off), to (a destination), amount (-100 .. 100). See TN_P_MOD_SRC */
+    TN_P_MUTE = TN_P_MOD0 + 3 * TN_MOD_SLOTS,   /* 0 / 1: the strip silent (its level and sends to nothing; it plays) */
     TN_P_N
 };
+#define TN_P_MOD_SRC(n) (TN_P_MOD0 + 3 * (n))
+#define TN_P_MOD_DST(n) (TN_P_MOD0 + 3 * (n) + 1)
+#define TN_P_MOD_AMT(n) (TN_P_MOD0 + 3 * (n) + 2)
 
 /* the master's */
 enum {
@@ -78,6 +85,8 @@ void tn_render(float *out, uint32_t frames);   /* interleaved stereo, -1 .. 1, a
 /* ---- MIDI in: one complete channel message (note on/off, CC); others ignored ---- */
 void tn_midi(const uint8_t *msg, uint32_t len);
 void tn_all_notes_off(void);
+void tn_keys(int note, int velocity);   /* the screen's keyboard: a note to every strip on TN_KEYS (velocity 0: let
+                                         * go); any thread, as tn_midi */
 int tn_param_cc(int p);          /* the CC that sets parameter p on its strip's channel, -1 none (whole range: 0 .. 127,
                                   * 64 the middle of a centred one). 120 and 123: the strip's notes off */
 
@@ -88,7 +97,12 @@ int tn_kinds(int engine);                          /* how many kinds the engine 
 const char *tn_kind_name(int engine, int kind);
 int tn_kind_hidden(int engine, int kind);          /* 1: retired (FM's GLISSE, RUBBER): not to offer */
 int tn_kind(uint32_t strip);                       /* the kind the strip's sound is of */
-int tn_new_sound(uint32_t strip, int kind);        /* a new sound of kind (-1: any other); 1 done, 0 busy */
+int tn_new_sound(uint32_t strip, int kind);        /* a new sound of kind (-1: any other); 1 done, 0 busy. The strip's
+                                                    * settings stay as they are (macros, effects, envelope; the matrix
+                                                    * once edited -- until then the new sound brings its own) */
+void tn_strip_reset(uint32_t strip);               /* RST: the strip's settings to zero (macros, pan, effects, sends,
+                                                    * the sound's own envelope, the matrix cleared, the LFOs at their
+                                                    * defaults); its level, sound, channel, octave, path, mute kept */
 const char *tn_macro_name(uint32_t strip, int j);  /* the sound's macro j (0 .. 3) */
 void tn_mod_random(uint32_t strip);                /* a modulation drawn at random */
 
@@ -99,6 +113,7 @@ const char *tn_param_value_name(int p, int32_t v); /* names of enumerated values
                                                     * destination); 0 if it has none */
 const char *tn_mod_dst_name(uint32_t strip, int32_t v);   /* .. a destination, the macros by the sound's names */
 int32_t tn_get(uint32_t strip, int p);
+int tn_get_all(uint32_t strip, int32_t *out, int n);   /* parameters 0 .. n - 1 at once (one lock); how many read */
 void tn_set(uint32_t strip, int p, int32_t v);
 int32_t tn_master_get(int p);
 void tn_master_set(int p, int32_t v);

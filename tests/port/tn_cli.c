@@ -272,8 +272,11 @@ static void check_state(void)
     tn_set(0, TN_P_FILTER, -30);
     tn_set(3, TN_P_MACRO2, 40);
     tn_set(5, TN_P_ATTACK, 70);
-    tn_set(6, TN_P_MODB_SRC, 1);
-    tn_set(6, TN_P_MODB_AMT, -55);
+    tn_set(6, TN_P_MOD_SRC(1), 1);
+    tn_set(6, TN_P_MOD_AMT(1), -55);
+    tn_set(6, TN_P_MOD_SRC(69), 3);
+    tn_set(6, TN_P_MOD_DST(69), 13);
+    tn_set(6, TN_P_MOD_AMT(69), 77);
     tn_set_engine(7, 1);
     tn_master_set(TN_M_DLY_TIME, 33);
     for (l = 0; l < TN_STRIPS; l++) {
@@ -325,7 +328,9 @@ static void check_patch(void)
     tn_set(2, TN_P_MACRO3, -22);
     tn_set(2, TN_P_GRAIN, 31);
     tn_set(2, TN_P_LFO2_RATE, 9);
-    tn_set(2, TN_P_MODA_SRC, 2);
+    tn_set(2, TN_P_MOD_SRC(0), 2);
+    tn_set(2, TN_P_MOD_SRC(40), 4);
+    tn_set(2, TN_P_MOD_AMT(40), -12);
     tn_set(5, TN_P_MUTE, 1);
     ch6 = tn_get(5, TN_P_CHANNEL);
     if (tn_strip_patch_save(2, a, n) != n)
@@ -352,6 +357,151 @@ static void check_patch(void)
     tn_set(5, TN_P_MUTE, 0);
     free(a);
     printf("patch ok (%zu bytes)\n", n);
+}
+
+
+/* the screen's keyboard: the strips on KEYS play it, and only they; MIDI does not reach them */
+static void check_keys(void)
+{
+    int32_t m0[TN_STRIPS];
+    uint32_t l;
+    int32_t ch1 = tn_get(0, TN_P_CHANNEL), ch4 = tn_get(3, TN_P_CHANNEL);
+    tn_set(0, TN_P_CHANNEL, TN_KEYS);
+    tn_set(3, TN_P_CHANNEL, TN_KEYS);
+    if (tn_get(0, TN_P_CHANNEL) != TN_KEYS)
+        FAIL("keys: channel %d, not KEYS", tn_get(0, TN_P_CHANNEL));
+    run(4.0, 0, 0);
+    for (l = 0; l < TN_STRIPS; l++)
+        m0[l] = tn_meter(l);
+    tn_keys(60, 100);
+    run(0.4, 0, 0);
+    for (l = 0; l < TN_STRIPS; l++) {
+        int rose = tn_meter(l) > m0[l] + 300;
+        if (rose != (l == 0 || l == 3))
+            FAIL("keys: strip %u level %d, was %d", l + 1, tn_meter(l), m0[l]);
+    }
+    tn_keys(60, 0);
+    run(4.0, 0, 0);
+    m0[0] = tn_meter(0);
+    midi3(0x90, 60, 100);                        /* channel 1: strip 1 is on KEYS now */
+    run(0.4, 0, 0);
+    midi3(0x80, 60, 0);
+    if (tn_meter(0) > m0[0] + 300)
+        FAIL("keys: strip 1 plays MIDI channel 1 while on KEYS");
+    tn_set(0, TN_P_CHANNEL, ch1);
+    tn_set(3, TN_P_CHANNEL, ch4);
+    printf("keys ok\n");
+}
+
+/* NEW keeps the strip's settings (the matrix once set by hand); RST zeroes all but the level */
+static void check_new_reset(void)
+{
+    static const int KEEP[] = {TN_P_LEVEL, TN_P_PAN, TN_P_FILTER, TN_P_GRAIN, TN_P_CRUSH, TN_P_DRIVE, TN_P_REVERB,
+                               TN_P_DELAY, TN_P_MACRO1, TN_P_MACRO2, TN_P_MACRO3, TN_P_MACRO4, TN_P_ATTACK, TN_P_DECAY,
+                               TN_P_SUSTAIN, TN_P_RELEASE, TN_P_ENV_OWN, TN_P_LFO1_RATE};
+    int32_t v[TN_P_N];
+    int i, p, n;
+    tn_set_engine(4, TN_ENG_HIVE);
+    tn_set(4, TN_P_LEVEL, 15);
+    tn_set(4, TN_P_PAN, -7);
+    tn_set(4, TN_P_FILTER, 20);
+    tn_set(4, TN_P_GRAIN, -9);
+    tn_set(4, TN_P_CRUSH, 5);
+    tn_set(4, TN_P_DRIVE, 30);
+    tn_set(4, TN_P_REVERB, 44);
+    tn_set(4, TN_P_DELAY, 12);
+    for (i = 0; i < 4; i++)
+        tn_set(4, TN_P_MACRO1 + i, 10 * i - 15);
+    tn_set(4, TN_P_ATTACK, 61);
+    tn_set(4, TN_P_LFO1_RATE, 17);
+    for (n = 0; n < TN_MOD_SLOTS; n++) {         /* every square of the matrix a route */
+        tn_set(4, TN_P_MOD_SRC(n), 1 + n / 14);
+        tn_set(4, TN_P_MOD_DST(n), n % 14);
+        tn_set(4, TN_P_MOD_AMT(n), n - 35);
+    }
+    tn_get_all(4, v, TN_P_N);
+    for (p = 0; p < TN_P_N; p++)
+        if (v[p] != tn_get(4, p))
+            FAIL("get_all: %s %d, get %d", tn_param_info(p)->name, v[p], tn_get(4, p));
+    for (i = 0; i < 3; i++)
+        if (!tn_new_sound(4, i ? -1 : 0))
+            FAIL("new sound: none");
+    for (i = 0; i < (int)(sizeof KEEP / sizeof KEEP[0]); i++)
+        if (tn_get(4, KEEP[i]) != v[KEEP[i]])
+            FAIL("new sound: %s %d, was %d", tn_param_info(KEEP[i])->name, tn_get(4, KEEP[i]), v[KEEP[i]]);
+    for (p = TN_P_MOD0; p < TN_P_MUTE; p++)
+        if (tn_get(4, p) != v[p])
+            FAIL("new sound: %s %d, was %d", tn_param_info(p)->name, tn_get(4, p), v[p]);
+    tn_strip_reset(4);
+    for (p = 0; p < TN_P_N; p++) {
+        int32_t want = p == TN_P_LEVEL ? 15 : p == TN_P_LFO1_RATE || p == TN_P_LFO2_RATE ? 50 : 0;
+        if (p == TN_P_ATTACK || p == TN_P_DECAY || p == TN_P_SUSTAIN || p == TN_P_RELEASE || p == TN_P_CHANNEL ||
+            p == TN_P_PATH || p == TN_P_OCTAVE)
+            continue;                            /* (the envelope: the sound's own; routing as it was) */
+        if (tn_get(4, p) != want)
+            FAIL("reset: %s %d, not %d", tn_param_info(p)->name, tn_get(4, p), want);
+    }
+    for (i = 0; i < 4; i++) {                    /* .. and new sounds keep the matrix clear */
+        tn_new_sound(4, -1);
+        for (n = 0; n < TN_MOD_SLOTS; n++)
+            if (tn_get(4, TN_P_MOD_SRC(n)))
+                FAIL("reset, then a new sound: a route %d", n);
+    }
+    tn_set(4, TN_P_LEVEL, 20);
+    tn_set_engine(4, TN_ENG_DRUID);
+    printf("new sound and reset ok (%d routes)\n", TN_MOD_SLOTS);
+}
+
+/* a state and a patch saved before the matrix grew (four slots): they load, the slots the matrix's first */
+static void check_old_formats(void)
+{
+    static const int32_t S7[] = {20, 0, 0, 0, 0, 0, 40, 0, 0, 0, 0, 0, 93, 74, 96, 90, 0, 0, 7, 0, 0, 33, 0, 0, 0, 0,
+                                 0, 0, 0, 0, 0, 1, 4, -55};   /* (strip 7's parameters as tn_cli made it, MOD 2 last) */
+    static const int ENG[TN_STRIPS][2] = {{0, 8}, {1, 3}, {2, 3}, {3, 15}, {4, 7}, {5, 1}, {6, 8}, {7, 7}};
+    uint8_t buf[4096];
+    size_t n;
+    int p;
+    uint32_t l;
+    FILE *f = fopen("tests/port/state_v1.bin", "rb");
+    if (!f) {
+        FAIL("old formats: tests/port/state_v1.bin missing");
+        return;
+    }
+    n = fread(buf, 1, sizeof buf, f);
+    fclose(f);
+    if (!tn_state_load(buf, n))
+        FAIL("old formats: a TNS1 state not loaded");
+    for (l = 0; l < TN_STRIPS; l++)
+        if (tn_engine(l) != ENG[l][0] || tn_kind(l) != ENG[l][1])
+            FAIL("old formats: strip %u engine %d kind %d", l + 1, tn_engine(l), tn_kind(l));
+    for (p = 0; p < (int)(sizeof S7 / sizeof S7[0]); p++)
+        if (tn_get(6, p) != S7[p])
+            FAIL("old formats: strip 7 %s %d, was %d", tn_param_info(p)->name, tn_get(6, p), S7[p]);
+    for (p = TN_P_MOD_SRC(4); p < TN_P_MUTE; p++)
+        if (tn_get(6, p))
+            FAIL("old formats: %s %d", tn_param_info(p)->name, tn_get(6, p));
+    if (tn_get(2, TN_P_CHANNEL) != 9 || tn_get(1, TN_P_MUTE) != 1 || tn_get(3, TN_P_MACRO2) != 40)
+        FAIL("old formats: channel %d mute %d macro %d", tn_get(2, TN_P_CHANNEL), tn_get(1, TN_P_MUTE),
+             tn_get(3, TN_P_MACRO2));
+    f = fopen("tests/port/patch_v1.bin", "rb");
+    if (!f) {
+        FAIL("old formats: tests/port/patch_v1.bin missing");
+        return;
+    }
+    n = fread(buf, 1, sizeof buf, f);
+    fclose(f);
+    tn_new_sound(0, -1);
+    tn_set(0, TN_P_MOD_SRC(50), 2);
+    if (!tn_strip_patch_load(0, buf, n))
+        FAIL("old formats: a TSP1 patch not loaded");
+    if (tn_engine(0) != 6 || tn_kind(0) != 8 || tn_get(0, TN_P_MOD_AMT(1)) != -55 || tn_get(0, TN_P_MOD_SRC(50)))
+        FAIL("old formats: patch: engine %d kind %d amount %d", tn_engine(0), tn_kind(0), tn_get(0, TN_P_MOD_AMT(1)));
+    tn_set(1, TN_P_MUTE, 0);
+    for (l = 0; l < TN_STRIPS; l++) {
+        tn_set(l, TN_P_CHANNEL, (int32_t)l + 1);
+        tn_set_engine(l, (int)l);
+    }
+    printf("old formats ok (TNS1, TSP1)\n");
 }
 
 static void check_perf(void)
@@ -409,6 +559,9 @@ static int cmd_check(const char *dir)
     check_params();
     check_state();
     check_patch();
+    check_keys();
+    check_new_reset();
+    check_old_formats();
     check_perf();
     load_test(0);
     printf(fails ? "port: %d FAILURES\n" : "port: ok\n", fails);

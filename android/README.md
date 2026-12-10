@@ -6,21 +6,29 @@ start, each listening on its own MIDI channel (strip 1 on channel 1 .. strip 8 o
 
 ## The screen
 
-**Page 1, STRIPS:** the eight strips. Each has its MIDI channel (CH), octave (− / +) and path (○ OPEN, ≈ AMBIENT,
-✱ EXPERIMENTAL: what new sounds lean towards); its engine and kind, and **NEW** (another sound of the same kind; choosing
-a kind draws a new sound of it, as on the FM-1; NEW is in the strip's colour; **MUTE** beside it silences the strip, sends included); then eight faders: the engine's four macros, two effects (**FX**
+**Page 1, STRIPS 1-4 / STRIPS 5-8:** four strips at a time (the two buttons at the top choose which four), over a
+keyboard of pads: two octaves, chromatic, C3-B3 below and C4-B4 above. Each strip has its channel (CH: a MIDI channel,
+off, or **KEYS**: the keyboard below — any number of strips on KEYS play it together, each with its own octave),
+octave (− / +) and path (○ OPEN, ≈ AMBIENT, ✱ EXPERIMENTAL: what new sounds lean towards); its engine and kind, and
+**NEW** (another sound of the same kind; choosing a kind draws a new sound of it, as on the FM-1; NEW is in the strip's
+colour). A new sound keeps the strip's settings: its macros, effects, sends, pan, level and its own envelope stay as
+they are, and so does the modulation once you have set it by hand (until then each new sound brings its own, as on the
+FM-1). **RST** sets everything on the strip to zero but its level: the macros (the sound as drawn), pan, effects and
+sends, the sound's own envelope, the modulation cleared and the LFOs at their defaults; the sound, channel, octave,
+path and mute stay. **MUTE** silences the strip, sends included. Then eight faders: the engine's four macros, two effects (**FX**
 switches between filter / grains, crush / drive and the reverb / delay sends), level and pan. Centred faders fill
 from the middle; double-tap a fader to reset it. The line above the faders names the fader under your finger and its
 value. Tap a strip's number to choose it for page 2 and PERF.
 
 **Page 2, MOD · FX:** for the chosen strip, its envelope (moving a fader switches from the sound's own envelope to
 the strip's; OWN ENVELOPE switches back), its two LFOs, and its modulation matrix: tap a square to route a source to a
-destination (four routes at most), set its amount below, CLEAR it; RANDOM draws a modulation. For all strips: the
+destination (every square can be a route at once: up to 70 per strip), set its amount below, CLEAR it; RANDOM draws
+a modulation. For all strips: the
 master delay and reverb, and PERF FX (hold: the effects jump to random values; MIX how far; which strips and effects
 move).
 
 **Page 3, EQ · MONITOR:** the monitor (audio rate, load and peak, the MIDI ports, the last MIDI message, a light per
-MIDI channel, and the CCs a strip answers to) and the master EQ: eight bands (60 Hz .. 8 kHz, ±12 dB) on everything, at the very end of the chain.
+MIDI channel, the CCs a strip answers to, and how hard the keyboard under the strips plays, KEYS VELOCITY) and the master EQ: eight bands (60 Hz .. 8 kHz, ±12 dB) on everything, at the very end of the chain.
 Double-tap a band or press FLAT to flatten it. The EQ is kept in the app's preferences.
 
 **Page 4, PATCHES:** strip patches at the left: **SAVE STRIP n** saves the chosen strip's sounds and settings under a
@@ -29,7 +37,8 @@ channel and mute. Setups at the right: **SAVE SETUP** saves everything (the eigh
 volume, the EQ); tap a name to load it (it asks first). Each can be renamed or deleted. They are files in the app's
 own storage (`patches/strip`, `patches/setup`), so uninstalling the app removes them.
 
-**Top bar:** the pages, **PERF** (held), the volume, ALL OFF.
+**Top bar:** the pages (STRIPS 1-4, STRIPS 5-8, MOD · FX, EQ · MONITOR, PATCHES), **PERF** (held), the volume,
+ALL OFF.
 
 ## MIDI
 
@@ -43,7 +52,7 @@ strip's channel set its faders, across their whole range (64 is the middle of a 
 | 16-19 | macros 1-4 | 21 | crush |
 | 91 | reverb send | 22 | drive |
 | 92 | delay send | 73, 75, 79, 72 | attack, decay, sustain, release |
-| 23, 24 | LFO 1, LFO 2 rate | 25-28 | modulation A-D amount |
+| 23, 24 | LFO 1, LFO 2 rate | 25-28 | the first four routes' amounts |
 | 120, 123 | the strip's notes off | | |
 
 ## Open and run
@@ -101,13 +110,21 @@ happened (a screenshot helps), and for a crash or build error, copy the red text
 - [ ] Tonitor in the background (MidiSeq on screen): it keeps playing, and the screen is up to date on return.
 
 ### Page 1 (strips)
-- [ ] The header fits on every strip, with a gap between its parts: number, channel (CH), octave − / +, path.
+- [ ] STRIPS 1-4 and STRIPS 5-8 at the top each show their four strips (the one chosen lit); strips not shown keep
+      playing.
+- [ ] The keyboard: a strip whose channel is KEYS (first in the channel menu) plays from the pads, chords too; two
+      strips on KEYS play together; the strip's OCT moves it; pads light in the first KEYS strip's colour; KEYS
+      VELOCITY (page 3) sets how hard; nothing sticks when you switch pages or leave the app with a pad held.
+- [ ] The header fits on every strip, with a gap between its parts: number, channel (CH / KEYS), octave − / +, path.
 - [ ] Each macro fader is named for the engine (they change with the engine); touching one shows its full name and
       value above the faders.
 - [ ] Macros change the sound; double-tap returns a fader to its middle (the sound as drawn).
 - [ ] MUTE (left of NEW) silences the strip at once, its reverb and delay sends too, without a click; it lights
       white and the line under it says MUTED; unmuting brings it back; it is remembered after closing the app.
-- [ ] NEW (in the strip's colour, two rows tall) draws another sound of the same kind; easy to hit.
+- [ ] NEW (in the strip's colour, two rows tall) draws another sound of the same kind; easy to hit. The macros,
+      effects, sends, pan, level and own envelope stay where they were; a matrix you have set stays too.
+- [ ] RST: every fader but the level goes to zero (macros, pan, effects, sends), the envelope to the sound's own,
+      the matrix empties; the sound, channel, octave, path and mute stay; the line above the faders says RESET.
 - [ ] FX (at the left, under the engine) cycles filter / grains → crush / drive → reverb / delay; each fader works.
 - [ ] Level (double-tap: 0 dB) and pan.
 - [ ] Path (○ OPEN, ≈ AMBIENT, ✱ EXPERIMENTAL; the menu names them): new sounds lean that way.
@@ -119,8 +136,9 @@ happened (a screenshot helps), and for a crash or build error, copy the red text
 - [ ] Envelope: moving a fader turns on OWN ENVELOPE and changes the sound; OWN ENVELOPE off returns to the
       sound's own (the faders dim).
 - [ ] LFO shape, mode (FREE, NOTE, ONCE), rate and fade change the modulation heard.
-- [ ] Matrix: tap a square to route (e.g. LFO 1 → FILTER), set the amount, hear it; a fifth route is refused;
-      CLEAR removes one; RANDOM draws a modulation.
+- [ ] Matrix: tap a square to route (e.g. LFO 1 → FILTER), set the amount, hear it; many routes at once (try a
+      dozen or more); CLEAR removes one; RANDOM draws a modulation.
+- [ ] Setups and strip patches saved before this version still load (their four routes come back).
 - [ ] The matrix squares are wide enough to tap reliably.
 - [ ] Delay and reverb faders change the master effects.
 - [ ] PERF FX: HOLD (and PERF in the top bar) moves the effects; MIX, ALL STRIPS, STRIP FX, MASTER FX do what they

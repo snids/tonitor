@@ -30,7 +30,9 @@ static const int16_t MD_SPAN[MD_N] = {MAC_MAX, MAC_MAX, MAC_MAX, MAC_MAX, FLT_MA
 
 typedef struct { uint8_t shape, rate, mode, fade; } mlfo_t;
 typedef struct { uint8_t src, dst; int8_t amt; } mslot_t;
-#define NMSLOT 4u
+#ifndef NMSLOT
+#define NMSLOT 4u                                /* (the Android port: one per square of its matrix) */
+#endif
 typedef struct {
     mlfo_t lfo[2];
     mslot_t s[NMSLOT];

@@ -1,8 +1,8 @@
 // MainActivity.kt
-// The screen: a top bar (pages, PERF FX, volume, all notes off) over page 1 (the eight strips), page 2 (the chosen
-// strip's envelope, LFOs and modulation, and the master effects), page 3 (the monitor and the master EQ) or page 4
-// (saved patches). It follows the synth: whatever changes a setting (the screen, a MIDI CC, a new sound) shows within a
-// tenth of a second.
+// The screen: a top bar (pages, PERF FX, volume, all notes off) over page 1 (four strips at a time -- STRIPS 1-4 or
+// STRIPS 5-8 -- over a keyboard of pads), page 2 (the chosen strip's envelope, LFOs and modulation, and the master
+// effects), page 3 (the monitor and the master EQ) or page 4 (saved patches). It follows the synth: whatever changes a
+// setting (the screen, a MIDI CC, a new sound) shows within a tenth of a second.
 package com.example.tonitor
 
 import android.annotation.SuppressLint
@@ -28,6 +28,10 @@ class MainActivity : AppCompatActivity() {
     private lateinit var midiInput: MidiInputManager
     private lateinit var volume: ParamFader
     private lateinit var pageStrips: LinearLayout
+    private lateinit var keyboard: Keyboard
+    private val bankRows = ArrayList<LinearLayout>()     // strips 1-4, strips 5-8: one shown at a time
+    private var bank = 0
+    private val channels = IntArray(TonitorBridge.STRIPS) { -1 }   // each strip's channel, as last read
     private lateinit var pageDetail: DetailPage
     private lateinit var pageOutput: OutputPage
     private lateinit var pagePatches: PatchPage
@@ -72,6 +76,7 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        KeyVelocity.load(this)
         midiInput = MidiInputManager(this)
         val screen = buildScreen()
         // The status and navigation bars are hidden (hideSystemBars): the controls take the whole screen. A swipe in
@@ -83,7 +88,7 @@ class MainActivity : AppCompatActivity() {
         }
         setContentView(screen)
         hideSystemBars()
-        showPage(0)
+        showPage(0, 0)
         select(0)
     }
 
@@ -109,6 +114,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onStop() {
+        keyboard.releaseAll()
         handler.removeCallbacks(refresh)
         midiInput.stop()
         Engine.release(this)
@@ -125,7 +131,9 @@ class MainActivity : AppCompatActivity() {
         root.addView(buildTopBar())
 
         val pages = FrameLayout(this)
+        // Page 1: one row of four strips (the bank shown), the keyboard under it.
         pageStrips = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val banks = FrameLayout(this)
         for (row in 0 until 2) {
             val line = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
             for (col in 0 until 4) {
@@ -135,8 +143,13 @@ class MainActivity : AppCompatActivity() {
                     setMargins(dp(4), dp(4), dp(4), dp(4))
                 })
             }
-            pageStrips.addView(line, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
+            bankRows.add(line)
+            banks.addView(line)
         }
+        pageStrips.addView(banks, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
+        keyboard = Keyboard(this)
+        pageStrips.addView(keyboard, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT).apply { setMargins(dp(4), dp(4), dp(4), 0) })
         pageDetail = DetailPage(this) { i -> select(i) }
         pageOutput = OutputPage(this)
         pagePatches = PatchPage(this) { i -> select(i) }
@@ -156,8 +169,9 @@ class MainActivity : AppCompatActivity() {
             setPadding(dp(4), 0, dp(4), dp(4))
         }
         top.addView(text("TONITOR", 20f, Color.WHITE, bold = true).apply { setPadding(0, 0, dp(16), 0) })
-        tabs = listOf("STRIPS", "MOD · FX", "EQ · MONITOR", "PATCHES").mapIndexed { i, name ->
-            button(name, 14f) { showPage(i) }
+        // STRIPS 1-4 and STRIPS 5-8 both show page 1, each with its four strips; then the other pages.
+        tabs = listOf("STRIPS 1-4", "STRIPS 5-8", "MOD · FX", "EQ · MONITOR", "PATCHES").mapIndexed { i, name ->
+            button(name, 14f) { if (i < 2) showPage(0, i) else showPage(i - 1) }
         }
         tabs.forEachIndexed { i, t ->
             top.addView(t, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
@@ -202,16 +216,21 @@ class MainActivity : AppCompatActivity() {
 
     // ---- what is shown ----
 
-    private fun showPage(n: Int) {
+    private fun showPage(n: Int, strips: Int = bank) {
+        if (n != 0 || strips != bank) keyboard.releaseAll()
+        bank = strips
+        if (n == 0 && selected / 4 != bank && ::pageDetail.isInitialized) select(bank * 4)   // (PERF: a strip in view)
+        bankRows.forEachIndexed { i, r -> r.visibility = if (i == bank) View.VISIBLE else View.GONE }
         pageStrips.visibility = if (n == 0) View.VISIBLE else View.GONE
         pageDetail.visibility = if (n == 1) View.VISIBLE else View.GONE
         pageOutput.visibility = if (n == 2) View.VISIBLE else View.GONE
         pagePatches.visibility = if (n == 3) View.VISIBLE else View.GONE
         if (n == 2) pageOutput.showEq()
         if (n == 3) pagePatches.refresh()
+        val chosen = if (n == 0) bank else n + 1
         tabs.forEachIndexed { i, t ->
-            t.background = rounded(if (n == i) Color.WHITE else CONTROL, dp(4).toFloat())
-            t.setTextColor(if (n == i) Color.BLACK else Color.WHITE)
+            t.background = rounded(if (chosen == i) Color.WHITE else CONTROL, dp(4).toFloat())
+            t.setTextColor(if (chosen == i) Color.BLACK else Color.WHITE)
         }
     }
 
@@ -226,6 +245,9 @@ class MainActivity : AppCompatActivity() {
 
     private fun readStrip(i: Int) {
         Engine.post({ StripModel.read(i) }) { m ->
+            channels[i] = m.value(TonitorBridge.P_CHANNEL)
+            val first = channels.indexOfFirst { it == TonitorBridge.KEYS }
+            keyboard.accent = if (first >= 0) STRIP_COLOURS[first] else Color.WHITE
             cards[i].show(m)
             pageDetail.show(m)
             pagePatches.show(m)

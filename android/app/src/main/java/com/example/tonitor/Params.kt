@@ -74,17 +74,17 @@ data class StripModel(
     // The modulation slot that routes source to destination, or -1.
     fun slotFor(source: Int, dest: Int): Int =
         (0 until TonitorBridge.MOD_SLOTS).firstOrNull { s ->
-            values[TonitorBridge.P_MODA_SRC + 3 * s + TonitorBridge.MOD_SRC] == source &&
-                values[TonitorBridge.P_MODA_SRC + 3 * s + TonitorBridge.MOD_DST] == dest
+            values[TonitorBridge.P_MOD0 + 3 * s + TonitorBridge.MOD_SRC] == source &&
+                values[TonitorBridge.P_MOD0 + 3 * s + TonitorBridge.MOD_DST] == dest
         } ?: -1
 
     // The first slot not in use, or -1.
     fun freeSlot(): Int =
         (0 until TonitorBridge.MOD_SLOTS).firstOrNull { s ->
-            values[TonitorBridge.P_MODA_SRC + 3 * s + TonitorBridge.MOD_SRC] == 0
+            values[TonitorBridge.P_MOD0 + 3 * s + TonitorBridge.MOD_SRC] == 0
         } ?: -1
 
-    fun amount(slot: Int) = values[TonitorBridge.P_MODA_SRC + 3 * slot + TonitorBridge.MOD_AMT]
+    fun amount(slot: Int) = values[TonitorBridge.P_MOD0 + 3 * slot + TonitorBridge.MOD_AMT]
 
     // A destination's name: the macros by the sound's own names.
     fun destName(d: Int): String = if (d < 4) macroNames[d] else TonitorBridge.modDestName(strip, d)
@@ -102,7 +102,7 @@ data class StripModel(
                 kind = TonitorBridge.kind(i),
                 kinds = kinds,
                 macroNames = (0 until 4).map { TonitorBridge.macroName(i, it) },
-                values = IntArray(TonitorBridge.P_COUNT) { TonitorBridge.get(i, it) }
+                values = TonitorBridge.getAll(i)
             )
         }
     }

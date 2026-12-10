@@ -26,7 +26,7 @@ object TonitorBridge {
     const val P_RELEASE = 15
     const val P_ENV_OWN = 16     // 0 the sound's own envelope, 1 the strip's
     const val P_OCTAVE = 17      // -3 .. 3
-    const val P_CHANNEL = 18     // MIDI channel 0 off, 1 .. 16
+    const val P_CHANNEL = 18     // MIDI channel 0 off, 1 .. 16, KEYS the keyboard under the strips
     const val P_PATH = 19        // 0 OPEN, 1 AMBIENT, 2 EXPERIMENTAL
     const val P_LFO1_SHAPE = 20  // LFO n (0, 1): shape, rate, mode, fade at P_LFO1_SHAPE + 4n + 0..3
     const val P_LFO2_SHAPE = 24
@@ -34,15 +34,18 @@ object TonitorBridge {
     const val LFO_RATE = 1
     const val LFO_MODE = 2
     const val LFO_FADE = 3
-    const val P_MODA_SRC = 28    // mod slot n (0-3): from, to, amount at P_MODA_SRC + 3n + 0..2
+    const val P_MOD0 = 28        // mod slot n (0 .. MOD_SLOTS - 1): from, to, amount at P_MOD0 + 3n + 0..2
     const val MOD_SRC = 0
     const val MOD_DST = 1
     const val MOD_AMT = 2
-    const val MOD_SLOTS = 4
+    const val MOD_SLOTS = 70     // one for every square of the matrix (TN_MOD_SLOTS)
     const val MOD_SOURCES = 6    // OFF, LFO 1, LFO 2, VELOCITY, KEY, RANDOM
     const val MOD_DESTS = 14     // the 4 macros, FILTER, GRAINS, CRUSH, DRIVE, REVERB, DELAY, LEVEL, PAN, LFO 1 RATE, LFO 2 RATE
-    const val P_MUTE = 40        // 0 / 1: the strip silent (its level and sends to nothing)
-    const val P_COUNT = 41
+    const val P_MUTE = P_MOD0 + 3 * MOD_SLOTS   // 0 / 1: the strip silent (its level and sends to nothing)
+    const val P_COUNT = P_MUTE + 1
+
+    // A strip's channel that is the keyboard under the strips, not MIDI (TN_KEYS).
+    const val KEYS = 17
 
     // The master's (TN_M_*).
     const val M_REV_SIZE = 0
@@ -74,6 +77,9 @@ object TonitorBridge {
     external fun midi(status: Int, data1: Int, data2: Int)
     external fun allNotesOff()
 
+    // The keyboard under the strips: a note to every strip on KEYS (velocity 0: let go). Any thread.
+    external fun keys(note: Int, velocity: Int)
+
     // The CC that sets a strip parameter on the strip's channel, -1 if none.
     external fun paramCc(param: Int): Int
 
@@ -92,12 +98,17 @@ object TonitorBridge {
     external fun macroName(strip: Int, macro: Int): String
     external fun modRandom(strip: Int)
 
+    // RST: the strip's settings to zero (macros, pan, effects, sends, envelope, matrix, LFOs); not its level, sound,
+    // channel, octave, path or mute.
+    external fun stripReset(strip: Int)
+
     // Parameters. paramRange returns [min, max, default].
     external fun paramRange(param: Int, master: Boolean): IntArray
     external fun paramName(param: Int, master: Boolean): String
     external fun valueName(param: Int, value: Int): String?
     external fun modDestName(strip: Int, value: Int): String
     external fun get(strip: Int, param: Int): Int
+    external fun getAll(strip: Int): IntArray     // every parameter of the strip at once (P_COUNT)
     external fun set(strip: Int, param: Int, value: Int)
     external fun masterGet(param: Int): Int
     external fun masterSet(param: Int, value: Int)

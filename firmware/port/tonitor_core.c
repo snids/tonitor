@@ -11,9 +11,11 @@
 #define PORT 1
 #define NLAYER 8
 #define NVOICE 32
+#define NMSLOT 70u                /* (mod.c's slots: TN_MOD_SLOTS, one per square of the matrix) */
 #define PORT_ENG_START {0, 1, 2, 3, 4, 5, 6, 7}   /* (FM ANIMA CALIGULA RUSSOLO DRUID BAYAREA HIVE OBRADOR) */
 #define AN_CACHE_N 0u             /* (ANIMA's wavetable cache: for the FM-1's slow flash; here it would be shared by the
                                    * audio thread and the sounds measured on another: none) */
+#include <stddef.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -257,7 +259,10 @@ void tn_render(float *out, uint32_t frames)
 static uint8_t tn_ch[NLAYER];            /* each strip's MIDI channel in, 0 off */
 static uint8_t tn_held[NLAYER][128];     /* each note in: what it plays on the strip (+ 1), 0 none */
 static uint8_t tn_vol = 70;
+static uint8_t tn_mod_own[NLAYER];       /* 1: the strip's matrix (and LFOs) set by hand -- a new sound keeps it;
+                                          * 0: as drawn with the sound -- a new sound brings its own */
 
+static void pinfo_ready(void);
 static void vol_apply(void)
 {
     uint32_t k10 = (uint32_t)tn_vol * 1023u / 100u;
@@ -273,6 +278,7 @@ int tn_init(uint32_t seed)
         return 0;
     }
     det = seed != 0;
+    pinfo_ready();
     vo_init();
     layers_init();
     ui_init();
@@ -304,7 +310,7 @@ void tn_audio_running(int on)
 /* the notes in, by strip: their own lock (the MIDI threads'), never the control lock. Order: control lock, then this,
  * then the events' */
 static pthread_mutex_t midi_lock = PTHREAD_MUTEX_INITIALIZER;
-static const tn_param_info_t P_INFO[TN_P_N];
+static tn_param_info_t P_INFO[TN_P_N];
 static volatile uint32_t chg[NLAYER], mchg;   /* changes to each strip's settings, and the master's (the screen) */
 static void set_locked(uint32_t l, int p, int32_t v);
 
@@ -330,7 +336,7 @@ static const struct { uint8_t cc, p; } CC_MAP[] = {
     {74, TN_P_FILTER}, {20, TN_P_GRAIN}, {21, TN_P_CRUSH}, {22, TN_P_DRIVE}, {91, TN_P_REVERB}, {92, TN_P_DELAY},
     {73, TN_P_ATTACK}, {75, TN_P_DECAY}, {79, TN_P_SUSTAIN}, {72, TN_P_RELEASE},
     {23, TN_P_LFO1_RATE}, {24, TN_P_LFO2_RATE},
-    {25, TN_P_MODA_AMT}, {26, TN_P_MODB_AMT}, {27, TN_P_MODC_AMT}, {28, TN_P_MODD_AMT},
+    {25, TN_P_MOD_AMT(0)}, {26, TN_P_MOD_AMT(1)}, {27, TN_P_MOD_AMT(2)}, {28, TN_P_MOD_AMT(3)},
 };
 int tn_param_cc(int p)
 {
@@ -339,6 +345,40 @@ int tn_param_cc(int p)
         if (CC_MAP[i].p == p)
             return CC_MAP[i].cc;
     return -1;
+}
+
+/* a note to every strip listening on ch (a MIDI channel 1 .. 16, or TN_KEYS): on (velocity d2, 0 an off) or off
+ * (midi_lock held) */
+static void notes_to(uint32_t ch, int on, uint32_t d1, uint32_t d2)
+{
+    uint32_t l;
+    for (l = 0; l < NLAYER; l++) {
+        int32_t nt;
+        if (tn_ch[l] != ch)
+            continue;
+        if (tn_held[l][d1]) {                    /* a note off; or the same note again, unreleased: let go first */
+            note_release(l, tn_held[l][d1] - 1u);
+            tn_held[l][d1] = 0;
+        }
+        if (!on || !d2)
+            continue;
+        nt = (int32_t)d1 + 12 * ui.oct[l];
+        if (nt < 0 || nt > 127)
+            continue;
+        press_vel = (uint8_t)(d2 < 127u ? d2 : 0u);
+        note_press(l, (uint32_t)nt);
+        press_vel = 0;
+        tn_held[l][d1] = (uint8_t)(nt + 1);
+    }
+}
+
+void tn_keys(int note, int velocity)
+{
+    if (!inited || note < 0 || note > 127)
+        return;
+    pthread_mutex_lock(&midi_lock);
+    notes_to(TN_KEYS, velocity > 0, (uint32_t)note, (uint32_t)clampi(velocity, 0, 127));
+    pthread_mutex_unlock(&midi_lock);
 }
 
 void tn_midi(const uint8_t *msg, uint32_t len)
@@ -352,24 +392,7 @@ void tn_midi(const uint8_t *msg, uint32_t len)
     d2 = len > 2u ? msg[2] & 0x7Fu : 0u;
     if (st == 0x80u || st == 0x90u) {
         pthread_mutex_lock(&midi_lock);
-        for (l = 0; l < NLAYER; l++) {
-            int32_t nt;
-            if (tn_ch[l] != ch)
-                continue;
-            if (tn_held[l][d1]) {                /* a note off; or the same note again, unreleased: let go first */
-                note_release(l, tn_held[l][d1] - 1u);
-                tn_held[l][d1] = 0;
-            }
-            if (st == 0x80u || !d2)
-                continue;
-            nt = (int32_t)d1 + 12 * ui.oct[l];
-            if (nt < 0 || nt > 127)
-                continue;
-            press_vel = (uint8_t)(d2 < 127u ? d2 : 0u);
-            note_press(l, (uint32_t)nt);
-            press_vel = 0;
-            tn_held[l][d1] = (uint8_t)(nt + 1);
-        }
+        notes_to(ch, st == 0x90u, d1, d2);
         pthread_mutex_unlock(&midi_lock);
     } else if (st == 0xB0u) {
         if (d1 == 120u || d1 == 123u) {          /* all sound off, all notes off */
@@ -468,11 +491,12 @@ int tn_new_sound(uint32_t l, int kind)
          : e == ENG_OB    ? new_ob(l, next_seed(), ui.path[l])
                           : new_hive(l, next_seed(), ui.path[l]);
     new_kind = -1;
-    if (ok) {                                    /* a new sound: as drawn, no macros, its own envelope */
-        memset(ui.mac[l][e], 0, NMAC);
-        ui.env_on[l][e] = 0;
+    if (ok) {                                    /* a new sound under the strip's settings: its macros and own
+                                                  * envelope as they were (the FM-1 clears them); the matrix too,
+                                                  * once set by hand -- else the sound's own, or none, as HOME's */
         mac_apply(l);
-        mod_draw(l, e, (uint32_t)cur_kind(l), cur_seed(l), ui.path[l]);   /* (its modulation, or none: as HOME's) */
+        if (!tn_mod_own[l])
+            mod_draw(l, e, (uint32_t)cur_kind(l), cur_seed(l), ui.path[l]);
         chg[l]++;
     }
     UNLOCK();
@@ -496,12 +520,39 @@ void tn_mod_random(uint32_t l)
         return;
     LOCK();
     mod_random(l, next_seed());
+    tn_mod_own[l] = 1;
+    chg[l]++;
+    UNLOCK();
+}
+
+/* RST: every setting of the strip's to zero but its level: the macros (the sound as drawn), pan, filter, grains,
+ * crush, drive and the sends; the sound's own envelope; the matrix cleared and the LFOs at their defaults (kept clear
+ * by new sounds). The sound, level, channel, octave, path and mute as they are */
+void tn_strip_reset(uint32_t l)
+{
+    uint32_t e, k;
+    if (!strip_ok(l))
+        return;
+    LOCK();
+    e = ui.engine[l];
+    memset(ui.mac[l][e], 0, NMAC);
+    ui.env_on[l][e] = 0;
+    ui.pan[l] = 0;
+    ui.flt[l] = ui.gr[l] = ui.cr[l] = 0;
+    ui.dist[l] = 0;
+    ui.send[l] = ui.dsend[l] = 0;
+    memset(&lay_mod[l], 0, sizeof lay_mod[l]);
+    for (k = 0; k < 2u; k++)
+        lay_mod[l].lfo[k].rate = 50;             /* (P_INFO's defaults: SINE, FREE, no fade) */
+    tn_mod_own[l] = 1;
+    mac_apply(l);
+    level_pan_apply(l);
     chg[l]++;
     UNLOCK();
 }
 
 /* ------------------------------------------------------------ parameters --- */
-static const tn_param_info_t P_INFO[TN_P_N] = {   /* (declared above, for the CCs) */
+static tn_param_info_t P_INFO[TN_P_N] = {   /* (declared above, for the CCs) */
     [TN_P_LEVEL] = {0, LEVEL_MAX, LEVEL_UNITY, "LEVEL"},
     [TN_P_PAN] = {-PAN_MAX, PAN_MAX, 0, "PAN"},
     [TN_P_FILTER] = {-FLT_MAX, FLT_MAX, 0, "FILTER"},
@@ -520,7 +571,7 @@ static const tn_param_info_t P_INFO[TN_P_N] = {   /* (declared above, for the CC
     [TN_P_RELEASE] = {0, 100, 0, "RELEASE"},
     [TN_P_ENV_OWN] = {0, 1, 0, "OWN ENVELOPE"},
     [TN_P_OCTAVE] = {-3, 3, 0, "OCTAVE"},
-    [TN_P_CHANNEL] = {0, 16, 1, "MIDI CHANNEL"},
+    [TN_P_CHANNEL] = {0, TN_KEYS, 1, "MIDI CHANNEL"},
     [TN_P_PATH] = {0, PATH_N - 1, PATH_OPEN, "PATH"},
     [TN_P_LFO1_SHAPE] = {0, MS_N - 1, 0, "LFO 1 SHAPE"},
     [TN_P_LFO1_RATE] = {0, 100, 50, "LFO 1 RATE"},
@@ -530,18 +581,7 @@ static const tn_param_info_t P_INFO[TN_P_N] = {   /* (declared above, for the CC
     [TN_P_LFO2_RATE] = {0, 100, 50, "LFO 2 RATE"},
     [TN_P_LFO2_MODE] = {0, MM_N - 1, 0, "LFO 2 MODE"},
     [TN_P_LFO2_FADE] = {0, 100, 0, "LFO 2 FADE"},
-    [TN_P_MODA_SRC] = {0, MSRC_N - 1, 0, "MOD A FROM"},
-    [TN_P_MODA_DST] = {0, MD_N - 1, 0, "MOD A TO"},
-    [TN_P_MODA_AMT] = {-100, 100, 0, "MOD A AMOUNT"},
-    [TN_P_MODB_SRC] = {0, MSRC_N - 1, 0, "MOD B FROM"},
-    [TN_P_MODB_DST] = {0, MD_N - 1, 0, "MOD B TO"},
-    [TN_P_MODB_AMT] = {-100, 100, 0, "MOD B AMOUNT"},
-    [TN_P_MODC_SRC] = {0, MSRC_N - 1, 0, "MOD C FROM"},
-    [TN_P_MODC_DST] = {0, MD_N - 1, 0, "MOD C TO"},
-    [TN_P_MODC_AMT] = {-100, 100, 0, "MOD C AMOUNT"},
-    [TN_P_MODD_SRC] = {0, MSRC_N - 1, 0, "MOD D FROM"},
-    [TN_P_MODD_DST] = {0, MD_N - 1, 0, "MOD D TO"},
-    [TN_P_MODD_AMT] = {-100, 100, 0, "MOD D AMOUNT"},
+    /* (the matrix's slots: pinfo_fill) */
     [TN_P_MUTE] = {0, 1, 0, "MUTE"},
 };
 static tn_param_info_t M_INFO[TN_M_N] = {
@@ -560,7 +600,34 @@ static tn_param_info_t M_INFO[TN_M_N] = {
     [TN_M_VOLUME] = {0, 100, 70, "VOLUME"},
 };
 
-const tn_param_info_t *tn_param_info(int p) { return p >= 0 && p < TN_P_N ? &P_INFO[p] : 0; }
+/* the matrix's slots, named by number: MOD 1 FROM, MOD 1 TO, MOD 1 AMOUNT .. */
+static char mod_pname[TN_MOD_SLOTS][3][16];
+static pthread_once_t pinfo_once = PTHREAD_ONCE_INIT;
+static void pinfo_fill(void)
+{
+    static const char *const W[3] = {" FROM", " TO", " AMOUNT"};
+    uint32_t n, j;
+    for (n = 0; n < TN_MOD_SLOTS; n++)
+        for (j = 0; j < 3u; j++) {
+            tn_param_info_t *in = &P_INFO[TN_P_MOD0 + 3u * n + j];
+            char *b = mod_pname[n][j];
+            str_cpy(b, "MOD ", 16);
+            fmt_int(b + 4, (int32_t)n + 1);
+            str_cpy(b + str_len(b), W[j], 16 - str_len(b));
+            in->min = j == 2u ? -100 : 0;
+            in->max = j == 0u ? MSRC_N - 1 : j == 1u ? MD_N - 1 : 100;
+            in->def = 0;
+            in->name = b;
+        }
+}
+static void pinfo_ready(void) { pthread_once(&pinfo_once, pinfo_fill); }
+_Static_assert(TN_MOD_SLOTS == NMSLOT && TN_MOD_SLOTS == (MSRC_N - 1) * MD_N, "a slot for each square of the matrix");
+
+const tn_param_info_t *tn_param_info(int p)
+{
+    pinfo_ready();
+    return p >= 0 && p < TN_P_N ? &P_INFO[p] : 0;
+}
 const tn_param_info_t *tn_master_info(int p)
 {
     if (p < 0 || p >= TN_M_N)
@@ -581,9 +648,9 @@ const char *tn_param_value_name(int p, int32_t v)
         return v >= 0 && v < MS_N ? MS_NAME[v] : 0;
     if (p == TN_P_LFO1_MODE || p == TN_P_LFO2_MODE)
         return v >= 0 && v < MM_N ? MM_NAME[v] : 0;
-    if (p >= TN_P_MODA_SRC && p <= TN_P_MODD_AMT && (p - TN_P_MODA_SRC) % 3 == 0)
+    if (p >= TN_P_MOD0 && p < TN_P_MUTE && (p - TN_P_MOD0) % 3 == 0)
         return v >= 0 && v < MSRC_N ? MSRC_NAME[v] : 0;
-    if (p >= TN_P_MODA_SRC && p <= TN_P_MODD_AMT && (p - TN_P_MODA_SRC) % 3 == 1)
+    if (p >= TN_P_MOD0 && p < TN_P_MUTE && (p - TN_P_MOD0) % 3 == 1)
         return v >= MD_MAC1 + 4 && v < MD_N ? MD_NAME[v] : 0;   /* (the macros: tn_mod_dst_name) */
     return 0;
 }
@@ -606,14 +673,10 @@ static int32_t env_get(uint32_t l, uint32_t j)     /* the envelope as the page s
     return v[j];
 }
 
-int32_t tn_get(uint32_t l, int p)
+static int32_t get_locked(uint32_t l, int p)   /* (the control lock held) */
 {
     int32_t v = 0;
-    uint32_t e;
-    if (!strip_ok(l) || p < 0 || p >= TN_P_N)
-        return 0;
-    LOCK();
-    e = ui.engine[l];
+    uint32_t e = ui.engine[l];
     switch (p) {
     case TN_P_LEVEL: v = ui.level[l]; break;
     case TN_P_PAN: v = ui.pan[l]; break;
@@ -640,13 +703,37 @@ int32_t tn_get(uint32_t l, int p)
             int j = (p - TN_P_LFO1_SHAPE) % 4;
             v = j == 0 ? f->shape : j == 1 ? f->rate : j == 2 ? f->mode : f->fade;
         } else {
-            const mslot_t *q = &lay_mod[l].s[(p - TN_P_MODA_SRC) / 3];
-            int j = (p - TN_P_MODA_SRC) % 3;
+            const mslot_t *q = &lay_mod[l].s[(p - TN_P_MOD0) / 3];
+            int j = (p - TN_P_MOD0) % 3;
             v = j == 0 ? q->src : j == 1 ? q->dst : q->amt;
         }
     }
+    return v;
+}
+
+int32_t tn_get(uint32_t l, int p)
+{
+    int32_t v;
+    if (!strip_ok(l) || p < 0 || p >= TN_P_N)
+        return 0;
+    LOCK();
+    v = get_locked(l, p);
     UNLOCK();
     return v;
+}
+
+int tn_get_all(uint32_t l, int32_t *out, int n)
+{
+    int p;
+    if (!strip_ok(l) || !out || n <= 0)
+        return 0;
+    if (n > TN_P_N)
+        n = TN_P_N;
+    LOCK();
+    for (p = 0; p < n; p++)
+        out[p] = get_locked(l, p);
+    UNLOCK();
+    return n;
 }
 
 void tn_set(uint32_t l, int p, int32_t v)
@@ -704,7 +791,8 @@ static void set_locked(uint32_t l, int p, int32_t v)   /* (the control lock held
         break;
     case TN_P_PATH: ui.path[l] = (uint8_t)v; break;
     case TN_P_MUTE: tn_mute[l] = (uint8_t)v; break;
-    default:
+    default:                                     /* (the LFOs and the matrix: set by hand from now on) */
+        tn_mod_own[l] = 1;
         if (p <= TN_P_LFO2_FADE) {
             mlfo_t *f = &lay_mod[l].lfo[(p - TN_P_LFO1_SHAPE) / 4];
             int j = (p - TN_P_LFO1_SHAPE) % 4;
@@ -713,8 +801,8 @@ static void set_locked(uint32_t l, int p, int32_t v)   /* (the control lock held
             else if (j == 2) f->mode = (uint8_t)v;
             else f->fade = (uint8_t)v;
         } else {
-            mslot_t *q = &lay_mod[l].s[(p - TN_P_MODA_SRC) / 3];
-            int j = (p - TN_P_MODA_SRC) % 3;
+            mslot_t *q = &lay_mod[l].s[(p - TN_P_MOD0) / 3];
+            int j = (p - TN_P_MOD0) % 3;
             if (j == 0) q->src = (uint8_t)v;
             else if (j == 1) q->dst = (uint8_t)v;
             else q->amt = (int8_t)v;
@@ -799,26 +887,45 @@ int32_t tn_load_peak(void) { return peak_q8 / 256; }
 int tn_voices(void) { return NVOICE; }
 
 /* ----------------------------------------------------------------- state --- */
-#define TN_MAGIC 0x31534E54u     /* "TNS1" */
+#define TN_MAGIC 0x32534E54u     /* "TNS2": the matrix with a slot for every square */
+#define TN_MAGIC_V1 0x31534E54u  /* "TNS1": four slots (loaded, the rest of the slots empty) */
 typedef struct {
     uint32_t seed, word;
     uint8_t kind, pad[3];
 } tn_snd_t;
-typedef struct {
-    uint8_t engine, path, chan, mute;   /* (mute: was padding, 0 in older states) */
-    int8_t oct, level, pan, flt, gr, cr, dist, send, dsend, pad2[3];
-    int8_t mac[NENG][NMAC];
-    int8_t env[NENG][4];
-    uint8_t env_on[NENG];
-    mod_t mod;
+#define TN_STRIP_FIELDS(MOD)                                                                                           \
+    uint8_t engine, path, chan, mute;   /* (mute: was padding, 0 in older states) */                                  \
+    int8_t oct, level, pan, flt, gr, cr, dist, send, dsend;                                                            \
+    uint8_t mod_own, pad2[2];           /* (mod_own: was padding, 0 in older states: the matrix as drawn) */          \
+    int8_t mac[NENG][NMAC];                                                                                            \
+    int8_t env[NENG][4];                                                                                               \
+    uint8_t env_on[NENG];                                                                                              \
+    MOD mod;                                                                                                           \
     tn_snd_t snd[NENG];
-} tn_strip_t;
 typedef struct {
-    uint32_t magic, size;
-    uint8_t strips, engines, vol, pad;
-    int8_t rvp[4], dlp[4], pf[4];
-    tn_strip_t s[NLAYER];
-} tn_state_t;
+    mlfo_t lfo[2];
+    mslot_t s[4];
+} mod_v1_t;                              /* (the matrix as TNS1 / TSP1 kept it) */
+typedef struct { TN_STRIP_FIELDS(mod_t) } tn_strip_t;
+typedef struct { TN_STRIP_FIELDS(mod_v1_t) } tn_strip_v1_t;
+#define TN_STATE_FIELDS(STRIP)                                                                                         \
+    uint32_t magic, size;                                                                                              \
+    uint8_t strips, engines, vol, pad;                                                                                 \
+    int8_t rvp[4], dlp[4], pf[4];                                                                                      \
+    STRIP s[NLAYER];
+typedef struct { TN_STATE_FIELDS(tn_strip_t) } tn_state_t;
+typedef struct { TN_STATE_FIELDS(tn_strip_v1_t) } tn_state_v1_t;
+
+/* a TNS1 / TSP1 strip as a TNS2 / TSP2 one: the same, its four slots the first of the matrix */
+static void strip_from_v1(const tn_strip_v1_t *o, tn_strip_t *s)
+{
+    memset(s, 0, sizeof *s);
+    memcpy(s, o, offsetof(tn_strip_v1_t, mod));
+    memcpy(s->mod.lfo, o->mod.lfo, sizeof s->mod.lfo);
+    memcpy(s->mod.s, o->mod.s, sizeof o->mod.s);
+    memcpy(s->snd, o->snd, sizeof s->snd);
+}
+_Static_assert(offsetof(tn_strip_v1_t, mod) == offsetof(tn_strip_t, mod), "the strip's record as before up to the matrix");
 
 /* a strip into its record (the control lock held) */
 static void strip_rec(uint32_t l, tn_strip_t *s)
@@ -837,6 +944,7 @@ static void strip_rec(uint32_t l, tn_strip_t *s)
     s->dist = ui.dist[l];
     s->send = ui.send[l];
     s->dsend = ui.dsend[l];
+    s->mod_own = tn_mod_own[l];
     memcpy(s->mac, ui.mac[l], sizeof s->mac);
     memcpy(s->env, ui.env[l], sizeof s->env);
     memcpy(s->env_on, ui.env_on[l], sizeof s->env_on);
@@ -856,7 +964,7 @@ static void strip_put(uint32_t l, const tn_strip_t *s, const ses_head_t *h, int 
     ui.engine[l] = s->engine < NENG ? s->engine : 0;
     ui.path[l] = s->path < PATH_N ? s->path : PATH_OPEN;
     if (routing) {
-        tn_ch[l] = s->chan <= 16u ? s->chan : 0;
+        tn_ch[l] = s->chan <= TN_KEYS ? s->chan : 0;
         tn_mute[l] = s->mute ? 1u : 0u;
     }
     ui.oct[l] = (int8_t)clampi(s->oct, -3, 3);
@@ -872,6 +980,7 @@ static void strip_put(uint32_t l, const tn_strip_t *s, const ses_head_t *h, int 
     memcpy(ui.env[l], s->env, sizeof s->env);
     memcpy(ui.env_on[l], s->env_on, sizeof s->env_on);
     lay_mod[l] = s->mod;
+    tn_mod_own[l] = s->mod_own ? 1u : 0u;
     snd_ready(l, ui.engine[l]);
     ev_post(EV_ENGINE, l, 0, ui.engine[l]);
     mac_apply(l);
@@ -910,13 +1019,34 @@ int tn_state_load(const uint8_t *buf, size_t len)
 {
     tn_state_t *st;
     ses_head_t h;
-    uint32_t l;
-    if (!inited || !buf || len < sizeof *st)
+    uint32_t l, magic = 0;
+    if (!inited || !buf || len < 8u)
         return 0;
+    memcpy(&magic, buf, 4);
     st = malloc(sizeof *st);
     if (!st)
         return 0;
-    memcpy(st, buf, sizeof *st);
+    if (magic == TN_MAGIC_V1) {                  /* (an older state: its four slots the matrix's first) */
+        tn_state_v1_t *o = malloc(sizeof *o);
+        if (!o || len < sizeof *o) {
+            free(o);
+            free(st);
+            return 0;
+        }
+        memcpy(o, buf, sizeof *o);
+        memcpy(st, o, offsetof(tn_state_v1_t, s));
+        st->size = sizeof *st;
+        if (o->size == sizeof *o && o->strips == NLAYER)
+            for (l = 0; l < NLAYER; l++)
+                strip_from_v1(&o->s[l], &st->s[l]);
+        else
+            st->size = 0;                        /* (refused below) */
+        st->magic = TN_MAGIC;
+        free(o);
+    } else if (len >= sizeof *st)
+        memcpy(st, buf, sizeof *st);
+    else
+        st->magic = 0;
     if (st->magic != TN_MAGIC || st->size != sizeof *st || st->strips != NLAYER || st->engines != NENG) {
         free(st);
         return 0;
@@ -946,12 +1076,18 @@ int tn_state_load(const uint8_t *buf, size_t len)
 }
 
 /* ---- one strip as a patch ---- */
-#define TN_PATCH_MAGIC 0x31505354u   /* "TSP1" */
+#define TN_PATCH_MAGIC 0x32505354u   /* "TSP2" */
+#define TN_PATCH_MAGIC_V1 0x31505354u   /* "TSP1": four slots */
 typedef struct {
     uint32_t magic, size;
     uint8_t engines, pad[3];
     tn_strip_t s;
 } tn_patch_t;
+typedef struct {
+    uint32_t magic, size;
+    uint8_t engines, pad[3];
+    tn_strip_v1_t s;
+} tn_patch_v1_t;
 
 size_t tn_strip_patch_size(void) { return sizeof(tn_patch_t); }
 
@@ -975,9 +1111,26 @@ int tn_strip_patch_load(uint32_t l, const uint8_t *buf, size_t len)
 {
     tn_patch_t pt;
     ses_head_t h;
-    if (!strip_ok(l) || !buf || len < sizeof pt)
+    uint32_t magic = 0;
+    if (!strip_ok(l) || !buf || len < 8u)
         return 0;
-    memcpy(&pt, buf, sizeof pt);
+    memcpy(&magic, buf, 4);
+    if (magic == TN_PATCH_MAGIC_V1) {           /* (an older patch: its four slots the matrix's first) */
+        tn_patch_v1_t o;
+        if (len < sizeof o)
+            return 0;
+        memcpy(&o, buf, sizeof o);
+        if (o.size != sizeof o || o.engines != NENG)
+            return 0;
+        memset(&pt, 0, sizeof pt);
+        pt.magic = TN_PATCH_MAGIC;
+        pt.size = sizeof pt;
+        pt.engines = o.engines;
+        strip_from_v1(&o.s, &pt.s);
+    } else if (len >= sizeof pt)
+        memcpy(&pt, buf, sizeof pt);
+    else
+        return 0;
     if (pt.magic != TN_PATCH_MAGIC || pt.size != sizeof pt || pt.engines != NENG)
         return 0;
     memset(&h, 0, sizeof h);

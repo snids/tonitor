@@ -231,6 +231,11 @@ Java_com_example_tonitor_TonitorBridge_allNotesOff(JNIEnv *, jobject) {
     tn_all_notes_off();
 }
 
+extern "C" JNIEXPORT void JNICALL
+Java_com_example_tonitor_TonitorBridge_keys(JNIEnv *, jobject, jint note, jint velocity) {
+    tn_keys(note, velocity);
+}
+
 extern "C" JNIEXPORT jint JNICALL
 Java_com_example_tonitor_TonitorBridge_paramCc(JNIEnv *, jobject, jint p) {
     return tn_param_cc(p);
@@ -293,6 +298,11 @@ Java_com_example_tonitor_TonitorBridge_modRandom(JNIEnv *, jobject, jint strip) 
     tn_mod_random(static_cast<uint32_t>(strip));
 }
 
+extern "C" JNIEXPORT void JNICALL
+Java_com_example_tonitor_TonitorBridge_stripReset(JNIEnv *, jobject, jint strip) {
+    tn_strip_reset(static_cast<uint32_t>(strip));
+}
+
 // ---- parameters ----
 
 extern "C" JNIEXPORT jintArray JNICALL
@@ -324,6 +334,16 @@ Java_com_example_tonitor_TonitorBridge_modDestName(JNIEnv *env, jobject, jint st
 extern "C" JNIEXPORT jint JNICALL
 Java_com_example_tonitor_TonitorBridge_get(JNIEnv *, jobject, jint strip, jint p) {
     return tn_get(static_cast<uint32_t>(strip), p);
+}
+
+extern "C" JNIEXPORT jintArray JNICALL
+Java_com_example_tonitor_TonitorBridge_getAll(JNIEnv *env, jobject, jint strip) {
+    static_assert(sizeof(jint) == sizeof(int32_t), "jint is 32 bits");
+    jint v[TN_P_N];
+    tn_get_all(static_cast<uint32_t>(strip), reinterpret_cast<int32_t *>(v), TN_P_N);
+    jintArray a = env->NewIntArray(TN_P_N);
+    if (a) env->SetIntArrayRegion(a, 0, TN_P_N, v);
+    return a;
 }
 
 extern "C" JNIEXPORT void JNICALL
