@@ -32,7 +32,8 @@ happened (a screenshot helps), and for a crash or build error, copy the red text
 
 ### MIDI from MidiSeq
 - [ ] Each strip plays only on its own channel; changing a strip's MIDI channel moves it.
-- [ ] Octave − / + transposes the strip's notes (from the next note).
+- [ ] Octave − / + transposes the strip's notes (from the next note); the value between them shows where it is
+      (coloured when not 0).
 - [ ] Velocity: soft and hard notes differ (most clearly on BAYAREA, HIVE, OBRADOR).
 - [ ] CCs from MidiSeq move the faders on screen and the sound (see the MIDI table in `android/README.md`): level, pan, macros,
       filter, grains, crush, drive, sends, envelope, LFO rates, modulation amounts.
@@ -114,3 +115,5 @@ happened (a screenshot helps), and for a crash or build error, copy the red text
   app's storage; rename, delete, asks before replacing or loading a setup.
 - Strip fader labels: three letters at most (Params.short3: FLT GRN CRS DRV REV DLY LVL PAN, the macros' first three
   letters, a few fixed: RND, GRT, MOD).
+- Octave indicator: the value (0, +1, −2 ...) large between − and + under a small OCT, in the strip's colour away from
+  0 (the old "OCT +1" wrapped in its narrow box and showed only "OCT").

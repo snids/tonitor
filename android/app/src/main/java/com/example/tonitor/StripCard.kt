@@ -25,7 +25,17 @@ class StripCard(context: Context, val strip: Int, private val onSelect: (Int) ->
         setPadding(context.dp(7), context.dp(4), context.dp(7), context.dp(4))
         onChoose = { i -> set(TonitorBridge.P_CHANNEL, i) }
     }
-    private val octave = context.text("OCT 0", 14f, Color.WHITE).apply { gravity = Gravity.CENTER }
+    // The octave between − and +: a small OCT over the value, large, in the strip's colour when away from 0.
+    private val octave = context.text("0", 17f, Color.WHITE, bold = true).apply { gravity = Gravity.CENTER }
+    private val octaveBox = LinearLayout(context).apply {
+        orientation = VERTICAL
+        gravity = Gravity.CENTER
+        addView(context.text("OCT", 9f, TEXT_DIM).apply {
+            gravity = Gravity.CENTER
+            includeFontPadding = false
+        })
+        addView(octave.apply { includeFontPadding = false })
+    }
 
     // The path as a symbol: ○ open, ≈ ambient, ✱ experimental (the names in its menu).
     private val path = ChoiceButton(context, 18f).apply {
@@ -91,7 +101,7 @@ class StripCard(context: Context, val strip: Int, private val onSelect: (Int) ->
         header.addView(channel)
         header.addView(spacer(), LayoutParams(0, 1, 1f))
         header.addView(stepButton("−") { set(TonitorBridge.P_OCTAVE, octaveValue() - 1) })
-        header.addView(octave, LayoutParams(context.dp(46), LayoutParams.WRAP_CONTENT).apply {
+        header.addView(octaveBox, LayoutParams(context.dp(46), LayoutParams.WRAP_CONTENT).apply {
             marginStart = context.dp(3)
             marginEnd = context.dp(3)
         })
@@ -221,7 +231,8 @@ class StripCard(context: Context, val strip: Int, private val onSelect: (Int) ->
         model = m
         channel.show(m.value(TonitorBridge.P_CHANNEL))
         val o = m.value(TonitorBridge.P_OCTAVE)
-        octave.text = if (o > 0) "OCT +$o" else "OCT $o"
+        octave.text = if (o > 0) "+$o" else if (o < 0) "−${-o}" else "0"
+        octave.setTextColor(if (o == 0) Color.WHITE else colour)
         path.show(m.value(TonitorBridge.P_PATH))
         mute.on = m.value(TonitorBridge.P_MUTE) != 0
         engine.show(m.engine)

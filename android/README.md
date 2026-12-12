@@ -92,7 +92,8 @@ happened (a screenshot helps), and for a crash or build error, copy the red text
 
 ### MIDI from MidiSeq
 - [ ] Each strip plays only on its own channel; changing a strip's MIDI channel moves it.
-- [ ] Octave − / + transposes the strip's notes (from the next note).
+- [ ] Octave − / + transposes the strip's notes (from the next note); the value between them shows where it is
+      (coloured when not 0).
 - [ ] Velocity: soft and hard notes differ (most clearly on BAYAREA, HIVE, OBRADOR).
 - [ ] CCs from MidiSeq move the faders on screen and the sound (see the MIDI table above): level, pan, macros,
       filter, grains, crush, drive, sends, envelope, LFO rates, modulation amounts.
