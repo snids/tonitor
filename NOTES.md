@@ -7,6 +7,12 @@ to Done. The testing checklist is also in `android/README.md`.
 
 ## Ideas
 
+- The credit on page 3 ("Tonitor engines by Nuno Zimas") is broader than the truth: ANIMA, BAYAREA (his Vascular)
+  and HIVE (his DigiRust) are his; OBRADOR is his code after OberVave; DRUID is ported from Mutable Instruments Rings
+  (Émilie Gillet), CALIGULA follows LIRA-8 (Miguel Moreno), RUSSOLO re-makes Noisferatu (Robert Heel), FM is msfa
+  (Google, Pascal Gauthier; from Dexed, via Felucca). A truer line, when wanted: "Tonitor by Nuno Zimas
+  (nunozimas.com), with engines after Mutable Instruments Rings, LIRA-8, Noisferatu and Dexed. Free software under
+  the GNU GPL v3." (Full list: README.md Credits, LICENSING.md.)
 - A fifth page: the manual, inside the app (not now).
 - Export / import patches and setups to a folder outside the app (e.g. Downloads, through Android's file picker), so
   they survive an uninstall and can be backed up or shared. Today they live only in the app's own storage
@@ -42,14 +48,26 @@ happened (a screenshot helps), and for a crash or build error, copy the red text
 - [ ] Tonitor in the background (MidiSeq on screen): it keeps playing, and the screen is up to date on return.
 
 ### Page 1 (strips)
-- [ ] The header fits on every strip, with a gap between its parts: number, channel (CH), octave − / +, path.
+- [ ] STRIPS 1-4 and STRIPS 5-8 at the top each show their four strips (the one chosen lit); strips not shown keep
+      playing.
+- [ ] The keyboard plays only the strip chosen (outlined), if it is on KEYS; choosing KEYS in a strip's menu
+      chooses that strip; with another strip chosen (not on KEYS) the pads dim and play nothing. Pads light in the
+      chosen strip's colour; its OCT moves them; KEYS VELOCITY (page 3) sets how hard.
+- [ ] HOLD on one KEYS strip, play a note, choose another KEYS strip and play: the first keeps its held note until
+      its HOLD is off. Hold a pad, choose another strip, let go: no note sticks.
+- [ ] The header fits on every strip, with a gap between its parts: number, channel (CH / KEYS), octave − / +, path.
 - [ ] Each macro fader is named for the engine (they change with the engine); touching one shows its full name and
       value above the faders.
 - [ ] Macros change the sound; double-tap returns a fader to its middle (the sound as drawn).
-- [ ] MUTE (left of NEW) silences the strip at once, its reverb and delay sends too, without a click; it lights
+- [ ] MUTE (beside RST, under the engine and kind) silences the strip at once, its reverb and delay sends too, without a click; it lights
       white and the line under it says MUTED; unmuting brings it back; it is remembered after closing the app.
-- [ ] NEW (in the strip's colour, two rows tall) draws another sound of the same kind; easy to hit.
-- [ ] FX (at the left, under the engine) cycles filter / grains → crush / drive → reverb / delay; each fader works.
+- [ ] NEW (in the strip's colour, two rows tall) draws another sound of the same kind; easy to hit. The macros,
+      effects, sends, pan, level and own envelope stay where they were; a matrix you have set stays too.
+- [ ] RST: every fader but the level goes to zero (macros, pan, effects, sends), the envelope to the sound's own,
+      the matrix empties; the sound, channel, octave, path and mute stay; the line above the faders says RESET.
+- [ ] HOLD (between RST and MUTE, lit in the strip's colour): notes let go keep sounding and new ones add to
+      them, from MIDI or the keys; HOLD off lets them all go; ALL OFF too; the line under the faders says HOLD.
+- [ ] FX (its own row, under RST, HOLD and MUTE) cycles filter / grains → crush / drive → reverb / delay; each fader works.
 - [ ] Level (double-tap: 0 dB) and pan.
 - [ ] Path (○ OPEN, ≈ AMBIENT, ✱ EXPERIMENTAL; the menu names them): new sounds lean that way.
 - [ ] Faders are comfortable to hit; labels are readable.
@@ -60,8 +78,9 @@ happened (a screenshot helps), and for a crash or build error, copy the red text
 - [ ] Envelope: moving a fader turns on OWN ENVELOPE and changes the sound; OWN ENVELOPE off returns to the
       sound's own (the faders dim).
 - [ ] LFO shape, mode (FREE, NOTE, ONCE), rate and fade change the modulation heard.
-- [ ] Matrix: tap a square to route (e.g. LFO 1 → FILTER), set the amount, hear it; a fifth route is refused;
-      CLEAR removes one; RANDOM draws a modulation.
+- [ ] Matrix: tap a square to route (e.g. LFO 1 → FILTER), set the amount, hear it; many routes at once (try a
+      dozen or more); CLEAR removes one; RANDOM draws a modulation.
+- [ ] Setups and strip patches saved before this version still load (their four routes come back).
 - [ ] The matrix squares are wide enough to tap reliably.
 - [ ] Delay and reverb faders change the master effects.
 - [ ] PERF FX: HOLD (and PERF in the top bar) moves the effects; MIX, ALL STRIPS, STRIP FX, MASTER FX do what they
@@ -115,5 +134,22 @@ happened (a screenshot helps), and for a crash or build error, copy the red text
   app's storage; rename, delete, asks before replacing or loading a setup.
 - Strip fader labels: three letters at most (Params.short3: FLT GRN CRS DRV REV DLY LVL PAN, the macros' first three
   letters, a few fixed: RND, GRT, MOD).
+- Page 1 as Clipper's: four strips at a time (STRIPS 1-4 / STRIPS 5-8 at the top, in place of the STRIPS tab) over a
+  two-octave chromatic keyboard of pads (C3-B4). KEYS is a choice in each strip's channel menu (TN_KEYS, tn_keys):
+  the strips on KEYS play the pads, each with its octave; KEYS VELOCITY on page 3.
+- The modulation matrix: a slot for every square (70 per strip, TN_MOD_SLOTS; the FM-1 keeps its four through the
+  NMSLOT hook in mod.c). States and patches are now TNS2 / TSP2; TNS1 / TSP1 ones still load (their four routes the
+  first). tn_get_all reads a strip at once.
+- NEW (and choosing a kind) keeps the strip's settings: macros and own envelope (the FM-1 clears them), the effects,
+  sends, pan and level, and the matrix once set by hand (tn_mod_own, kept in states and patches; until then a new
+  sound brings its own modulation, as the FM-1's HOME).
+- RST on each strip (tn_strip_reset): everything to zero but the level (macros, pan, effects, sends, the sound's own
+  envelope, the matrix cleared, the LFOs at their defaults); the sound, channel, octave, path and mute kept.
+- HOLD on each strip, between RST and MUTE (TN_P_HOLD): notes let go sound on, as under a sustain pedal, until HOLD
+  is off (or ALL OFF); from MIDI and the keys alike. Not kept in states or patches.
+- The keyboard plays only the strip chosen (if it is on KEYS); note-offs go to every KEYS strip (none sticks when the
+  choice changes mid-note), and a strip on HOLD keeps its notes. Choosing KEYS on a strip chooses it; the pads dim
+  while the chosen strip is not on KEYS (tn_keys(strip, note, velocity)).
+- Page 3 (EQ · MONITOR): the credit at the foot of the monitor: Tonitor engines by Nuno Zimas, GPL v3.
 - Octave indicator: the value (0, +1, −2 ...) large between − and + under a small OCT, in the strip's colour away from
   0 (the old "OCT +1" wrapped in its narrow box and showed only "OCT").

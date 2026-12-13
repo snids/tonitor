@@ -43,7 +43,7 @@ class DetailPage(context: Context, private val onSelect: (Int) -> Unit) : Linear
     private val lfoRate = List(2) { ParamFader(context, false, colour) }
     private val lfoFade = List(2) { ParamFader(context, false, colour) }
 
-    // Modulation matrix: sources (rows) by destinations (columns); four routes at most.
+    // Modulation matrix: sources (rows) by destinations (columns); every square can be a route at once.
     private val sources = (1 until TonitorBridge.MOD_SOURCES).toList()   // (0 is OFF)
     private val cells = Array(sources.size) { arrayOfNulls<TextView>(TonitorBridge.MOD_DESTS) }
     private val destHeads = arrayOfNulls<TextView>(TonitorBridge.MOD_DESTS)
@@ -158,7 +158,7 @@ class DetailPage(context: Context, private val onSelect: (Int) -> Unit) : Linear
             grid.addView(head, cellParams(0, d + 1, true))
         }
         sources.forEachIndexed { r, src ->
-            grid.addView(context.text(TonitorBridge.valueName(TonitorBridge.P_MODA_SRC, src) ?: "", 11f, TEXT_DIM).apply {
+            grid.addView(context.text(TonitorBridge.valueName(TonitorBridge.P_MOD0, src) ?: "", 11f, TEXT_DIM).apply {
                 gravity = Gravity.CENTER_VERTICAL
             }, cellParams(r + 1, 0, false).apply { width = context.dp(70) })
             for (d in 0 until TonitorBridge.MOD_DESTS) {
@@ -184,7 +184,7 @@ class DetailPage(context: Context, private val onSelect: (Int) -> Unit) : Linear
         amount.formatter = { signed(it) }
         amount.onChange = { v ->
             val s = slot
-            if (s >= 0) Engine.post { TonitorBridge.set(strip, TonitorBridge.P_MODA_SRC + 3 * s + TonitorBridge.MOD_AMT, v) }
+            if (s >= 0) Engine.post { TonitorBridge.set(strip, TonitorBridge.P_MOD0 + 3 * s + TonitorBridge.MOD_AMT, v) }
         }
         amount.onReadout = { t -> readout.text = t ?: "" }
         stripFaders.add(amount)
@@ -278,11 +278,11 @@ class DetailPage(context: Context, private val onSelect: (Int) -> Unit) : Linear
         }
         val free = m.freeSlot()
         if (free < 0) {
-            Toast.makeText(context, "All four routes are in use: CLEAR one first", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, "Every route is in use: CLEAR one first", Toast.LENGTH_SHORT).show()
             return
         }
         slot = free
-        val base = TonitorBridge.P_MODA_SRC + 3 * free
+        val base = TonitorBridge.P_MOD0 + 3 * free
         val i = strip
         Engine.post {
             TonitorBridge.set(i, base + TonitorBridge.MOD_DST, dest)
@@ -294,7 +294,7 @@ class DetailPage(context: Context, private val onSelect: (Int) -> Unit) : Linear
     private fun clearRoute() {
         val s = slot
         if (s < 0) return
-        val base = TonitorBridge.P_MODA_SRC + 3 * s
+        val base = TonitorBridge.P_MOD0 + 3 * s
         val i = strip
         slot = -1
         Engine.post {
@@ -304,7 +304,7 @@ class DetailPage(context: Context, private val onSelect: (Int) -> Unit) : Linear
     }
 
     private fun showMatrix(m: StripModel) {
-        if (slot >= 0 && m.values[TonitorBridge.P_MODA_SRC + 3 * slot] == 0) slot = -1
+        if (slot >= 0 && m.values[TonitorBridge.P_MOD0 + 3 * slot] == 0) slot = -1
         for (d in 0 until TonitorBridge.MOD_DESTS) {
             destHeads[d]?.text = Params.abbreviate(m.destName(d))
         }
@@ -326,7 +326,7 @@ class DetailPage(context: Context, private val onSelect: (Int) -> Unit) : Linear
             }
         }
         if (slot >= 0) {
-            val base = TonitorBridge.P_MODA_SRC + 3 * slot
+            val base = TonitorBridge.P_MOD0 + 3 * slot
             val src = TonitorBridge.valueName(base, m.values[base]) ?: ""
             route.text = "$src  →  ${m.destName(m.values[base + 1])}"
             route.setTextColor(Color.WHITE)
