@@ -14,6 +14,9 @@
   <a href="CHANGELOG.md">Changelog</a>
 </p>
 
+> **Android tablet app — open in Android Studio:** clone this repo, then **File → Open** the **`android`** folder
+> inside it (not the top folder). Let Gradle sync, pick the tablet, ▶ Run. Details: [`android/README.md`](android/README.md).
+
 ---
 
 > [!WARNING]
