@@ -20,6 +20,8 @@ to Done. The testing checklist is also in `android/README.md`.
 - Pitch bend (the firmware has none).
 - Set the voice count from the tablet's measured load.
 - Render at 48 kHz (the tablet's own rate) instead of converting from 44.1 kHz.
+- Fader movements with modulation, as in the Mutables app: the faders on screen move with the LFOs and modulation
+  routes acting on them, so the modulation can be seen.
 
 ## Testing
 
